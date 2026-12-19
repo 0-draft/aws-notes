@@ -16,12 +16,17 @@ AWSのネットワーク、コンピュート、コストで忘れやすいこ�
    - Interface EndpointとGateway Endpoint
    - VPC Lattice、Shared VPC
    - 構築シーケンス、通信シーケンス、障害切り分け
-2. [AWSコストの考え方](docs/aws-cost-model.md)
+2. [ECSとApp Runner](docs/ecs-and-app-runner.md)
+   - ECSはcontainerのdesired stateを維持するcontroller
+   - Task Definition、Task、Service、Cluster
+   - Fargate、Task RoleとExecution Role
+   - App Runner、ECS Express Modeとの違い
+3. [AWSコストの考え方](docs/aws-cost-model.md)
    - 単価より先に見るべき構造
    - EC2 / ECS / EKSの違い
    - ネットワーク課金
    - 見積もりの出し方
-3. [RDS vs DynamoDB](docs/rds-vs-dynamodb.md)
+4. [RDS vs DynamoDB](docs/rds-vs-dynamodb.md)
    - SQLで後から聞くDBと、keyで引くDBの違い
    - Redisとの違い、棚の並び方としてのkey設計
    - Partition Key、Query、Scan、GSI
