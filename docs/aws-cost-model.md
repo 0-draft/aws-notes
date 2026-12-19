@@ -16,6 +16,19 @@ AWSコストは、単価表より次の5つで決まる。
 
 EC2、ECS、EKSの単価が近く見えるのは、実質的に同じ計算容量を買っているからである。差が出るのは、空き容量を誰が持ち、運用部品をどれだけ抱えるかである。
 
+### 図で見る全体像
+
+```mermaid
+flowchart LR
+    Capacity["容量予約<br/>単価 × 台数 × 時間"] --> Cost["月額"]
+    Availability["可用性の倍率<br/>AZ × 環境 × backup"] --> Cost
+    Transfer["データ移動<br/>GB × 経路ごとの単価"] --> Cost
+    Managed["運用の買い方<br/>自前運用かmanagedか"] --> Cost
+    Commitment["将来の約束<br/>On-Demand / Savings Plans / Spot"] --> Cost
+```
+
+見積もりで先に見るのは、単価の細部よりこの5つの掛け算である。特に、使っていない容量と冗長化の倍率は、単価10%の差より大きく効く。
+
 ---
 
 ## 1. 容量予約と稼働率

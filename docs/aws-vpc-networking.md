@@ -29,6 +29,39 @@
 
 どれか1つ欠けても通信できない。「SGを開けたのに届かない」は、たいていrouteかDNSかtarget healthの問題である。
 
+### 図で見る全体像
+
+```mermaid
+flowchart LR
+    Source["接続元<br/>他VPC / 他アカウント"]
+
+    subgraph Choice["VPC同士のつなぎ方"]
+        TGW["Peering / Transit Gateway<br/>ネットワーク同士へ道を通す"]
+        PrivateLink["PrivateLink<br/>特定サービスの窓口だけ出す"]
+    end
+
+    subgraph Destination["移行先VPC"]
+        ALB["internal ALB<br/>HTTPの入口"]
+        NLB["NLB<br/>PrivateLinkの受付"]
+        App["アプリ<br/>ECS Task / EC2"]
+        DB["RDSなど<br/>Private Subnet"]
+    end
+
+    Source -->|"Private IPへ到達できる"| TGW --> ALB --> App
+    Source -->|"自VPC内のInterface Endpointへ送る"| PrivateLink --> NLB --> App
+    App --> DB
+```
+
+この図で分けるべきなのは、接続方式と入口と許可である。
+
+```text
+Peering / TGW / PrivateLink  どう届くか
+ALB / NLB                    固定の入口をどこに置くか
+Route Table                  どの道を通るか
+Security Group               誰を通すか
+IAM / mTLS / アプリ認証       呼び出し元が誰か
+```
+
 ---
 
 ## 1. VPCの基本部品

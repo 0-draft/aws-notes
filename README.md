@@ -7,6 +7,88 @@ AWSのネットワーク、コンピュート、コストで忘れやすいこ�
 > **TGWは道、PrivateLinkは窓口。  
 > Interface Endpointは自VPC内の入口、NLBは相手側の受付。**
 
+## 図で見る全体像
+
+AWSの部品は、製品名ではなく「何を担当するか」で箱へ入れると混ざりにくい。
+
+```mermaid
+flowchart TB
+    Client["利用者 / 他VPC / 他アカウント"]
+
+    subgraph Network["ネットワーク: どこから、どこへ届くか"]
+        ALB["ALB / NLB<br/>固定の入口"]
+        VPC["VPC / Subnet<br/>置き場所とIP範囲"]
+        Route["Route Table<br/>道"]
+        SG["Security Group<br/>許可"]
+        Link["Peering / TGW / PrivateLink<br/>VPC同士の接続"]
+    end
+
+    subgraph Compute["コンピュート: 何を動かし続けるか"]
+        ECS["ECS Service<br/>Task数を維持"]
+        Task["ECS Task / EC2 / Pod<br/>実際に動くもの"]
+        AppRunner["App Runner / Express Mode<br/>入口まで包む"]
+    end
+
+    subgraph Data["データ: 何を、どう聞くか"]
+        RDS["RDS<br/>関係をSQLで後から聞く"]
+        Dynamo["DynamoDB<br/>聞き方を先に決めてkeyで引く"]
+        Redis["Redis<br/>共有する高速メモリ"]
+    end
+
+    subgraph Messaging["メッセージ / イベント: いつ、誰へ渡すか"]
+        SQS["SQS<br/>仕事を並べる"]
+        SNS["SNS<br/>出来事を配る"]
+        EventBridge["EventBridge<br/>内容で振り分ける"]
+    end
+
+    subgraph Identity["Identity: 誰として呼べるか"]
+        IAM["IAM Role / Policy<br/>許可の定義"]
+        STS["STS<br/>一時credentialを発行"]
+    end
+
+    Cost["コスト<br/>容量 × 時間 × 倍率 + データ移動 + 運用の買い方"]
+
+    Client --> ALB --> Task
+    Link --> ALB
+    VPC --- Route
+    VPC --- SG
+    ECS --> Task
+    AppRunner --> Task
+    Task --> RDS
+    Task --> Dynamo
+    Task --> Redis
+    Task --> SQS
+    Task --> SNS
+    Task --> EventBridge
+    IAM --> STS --> Task
+    Network -.-> Cost
+    Compute -.-> Cost
+    Data -.-> Cost
+    Messaging -.-> Cost
+```
+
+見る順番は、だいたい次でよい。
+
+```text
+入口と道
+  誰が、どこから、どのIPへ届くか
+
+実行
+  何が、何個、どこで動き続けるか
+
+状態
+  データを後からどう聞くか
+
+非同期
+  すぐ処理するか、並べるか、配るか、振り分けるか
+
+Identity
+  誰として、どこまで呼べるか
+
+コスト
+  空き容量、冗長化、データ移動、運用を誰が持つか
+```
+
 ## 読む順番
 
 1. [AWS VPCネットワーク詳細](docs/aws-vpc-networking.md)
@@ -33,6 +115,11 @@ AWSのネットワーク、コンピュート、コストで忘れやすいこ�
    - Multi-AZ standbyとRead Replicaの違い
    - なぜDynamoDBはDBサーバ運用が要らなくなるのか
    - 判断チェックリスト
+5. [STS / SQS / SNS / EventBridge](docs/sts-sqs-sns-eventbridge.md)
+   - STSは鍵、SQSは列、SNSは拡声器、EventBridgeは振り分け係
+   - Pub/SubでPublisherとSubscriberが切り離される理由
+   - SNSとEventBridgeが重なる範囲と、周辺機能の違い
+   - SNS -> SQS、EventBridge -> SQSなどの組み合わせ
 
 ## 判断の骨格
 
