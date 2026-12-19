@@ -1,0 +1,1165 @@
+# AWS VPCネットワーク詳細
+
+最終確認: 2026-12-19
+
+## 0. 一行で思い出す
+
+> **TGWは道、PrivateLinkは窓口。  
+> Interface Endpointは自VPC内の入口、NLBは相手側の受付。**
+
+もう少し正確に言うと、次の4つは別レイヤーである。
+
+| 部品 | 役割 | 似たものではない |
+|---|---|---|
+| Route Table | 宛先IPへ行く道を決める | 許可・拒否を決めるものではない |
+| Security Group | ENI単位で通信を許可する | 道を作るものではない |
+| ALB / NLB | 変わるtarget群へ固定の入口を作る | VPC同士をつなぐものではない |
+| PrivateLink | 特定サービスへの専用接続を作る | VPC全体へのルーティングではない |
+
+通信が成立するには、少なくとも次が全部そろう必要がある。
+
+```text
+名前解決できる
+  AND 往路のrouteがある
+  AND 復路のrouteがある
+  AND Security Group / NACLが許可する
+  AND listener / target / アプリが応答する
+  AND TLS・認証・認可が通る
+```
+
+どれか1つ欠けても通信できない。「SGを開けたのに届かない」は、たいていrouteかDNSかtarget healthの問題である。
+
+---
+
+## 1. VPCの基本部品
+
+### 1.1 VPC
+
+VPCは、AWSアカウント内に作る論理的に分離された仮想ネットワークである。
+
+```text
+AWSアカウント
+└── VPC: 10.20.0.0/16
+    ├── Subnet A: 10.20.1.0/24  (AZ-a)
+    ├── Subnet B: 10.20.2.0/24  (AZ-c)
+    └── Subnet C: 10.20.3.0/24  (AZ-d)
+```
+
+VPCを作るときにCIDRを決める。`10.0.0.0/16`はよくある例にすぎず、全VPCがその値になるわけではない。
+
+よく使うprivate IPv4範囲は次の3つである。
+
+```text
+10.0.0.0/8
+172.16.0.0/12
+192.168.0.0/16
+```
+
+AWSのDefault VPCは通常`172.31.0.0/16`を使う。Default VPCにはInternet Gateway、public subnet、routeなどが最初から用意されているため、自分で作るVPCとは初期状態が違う。
+
+### 1.2 CIDRの重複
+
+孤立したVPC同士なら、同じCIDRでも動く。
+
+```text
+VPC A: 10.0.0.0/16
+VPC B: 10.0.0.0/16
+```
+
+それぞれのVPC内では、`10.0.1.10`が自分のVPC内の宛先として解釈されるからである。
+
+しかし、PeeringやTransit Gatewayでネットワーク同士をつなぐと、同じIPがどちら側を指すのか決められない。
+
+```text
+10.0.1.10へ送る
+  → VPC Aの10.0.1.10なのか
+  → VPC Bの10.0.1.10なのか
+  → routeでは区別できない
+```
+
+そのため、PeeringとTransit Gatewayでは、原則として重複CIDR同士を通常のIP routingでつなげない。
+
+PrivateLinkは例外になる。接続元は相手VPCのIPへ直接routeせず、自VPC内のInterface Endpointへ送るため、相手VPCのCIDRが重複していても成立しうる。
+
+会社では、将来つなぐ可能性を見越して、ネットワーク担当がCIDRを割り当てることが多い。勝手に`10.0.0.0/16`を選ぶと、後で既存TGWへ乗れない原因になる。
+
+### 1.3 Subnet
+
+SubnetはVPCのCIDRを切り分けた範囲で、1つのAvailability Zoneに属する。
+
+```text
+VPC: 10.20.0.0/16
+
+Subnet public-a:   10.20.1.0/24  AZ-a
+Subnet private-a:  10.20.11.0/24 AZ-a
+Subnet public-c:   10.20.2.0/24  AZ-c
+Subnet private-c:  10.20.12.0/24 AZ-c
+```
+
+EC2、ECS Task、EKS Node、Interface Endpointなどを置くときはSubnetを指定する。Subnetを選ぶことで、次が決まる。
+
+- 所属するAZ
+- 割り当てられるPrivate IPの範囲
+- 適用されるRoute Table
+- そのSubnetから到達できる宛先
+
+Subnetを分ける主な理由は次の2つである。
+
+1. AZ障害に備えて複数AZへ分散する
+2. internetへ出る区画と出ない区画など、routeを分ける
+
+Subnet名に`public`や`private`と書いても、それだけで性質は決まらない。Route Tableで決まる。
+
+### 1.4 Route Table
+
+Route Tableは「宛先CIDRへ送るとき、次にどこへ渡すか」を決める。
+
+新規VPCの基本形は、VPC内部向けのlocal routeだけである。
+
+```text
+Destination       Target
+10.20.0.0/16      local
+```
+
+この状態では同じVPC内では通信できるが、internet、別VPC、オンプレミスへは行けない。必要なrouteを足す。
+
+```text
+Destination       Target
+10.20.0.0/16      local
+10.30.0.0/16      Transit Gateway
+0.0.0.0/0         NAT Gateway
+```
+
+route選択では、原則として宛先に最も長く一致するprefix、つまりlongest prefix matchが優先される。
+
+重要なのは往復両方である。
+
+```text
+接続元SubnetのRoute Table
+  移行先CIDR → TGW / Peering
+
+移行先SubnetのRoute Table
+  接続元CIDR → TGW / Peering
+```
+
+往路だけあって復路がないと、TCP接続は成立しない。
+
+### 1.5 Public SubnetとPrivate Subnet
+
+Public Subnetとは、Route TableにInternet GatewayへのrouteがあるSubnetである。
+
+```text
+Destination       Target
+10.20.0.0/16      local
+0.0.0.0/0         Internet Gateway
+```
+
+Private Subnetは、Internet Gatewayへの直接routeがないSubnetである。NAT Gatewayへのrouteがある場合もPrivate Subnetと呼ぶ。
+
+```text
+Destination       Target
+10.20.0.0/16      local
+0.0.0.0/0         NAT Gateway
+```
+
+Public Subnetに置いただけでEC2がinternet公開されるわけではない。少なくとも次が必要になる。
+
+- Public IPまたはElastic IP
+- Internet Gatewayへのroute
+- Security Groupの許可
+- アプリが待ち受けていること
+
+別VPCや別アカウントからの社内アクセスだけなら、移行先サーバをPublic Subnetへ置く必要は通常ない。Public Subnetが要る代表例は次である。
+
+- internet-facing ALB / NLB
+- NAT Gateway
+- 意図的にinternetへ公開する入口
+
+### 1.6 Internet GatewayとNAT Gateway
+
+Internet Gatewayは、VPCとinternetの境界である。Public IPを持つresourceがinternetと双方向通信するために使う。
+
+NAT Gatewayは、Private Subnetのresourceがinternetへ接続を開始し、その応答を受け取るための出口である。
+
+```text
+Private Subnetのサーバ
+  → NAT Gateway（Public Subnet内）
+  → Internet Gateway
+  → internet
+```
+
+NAT Gatewayは、internet側からPrivate Subnetのサーバへ新規接続を開始させる入口ではない。
+
+NAT GatewayはAZ単位で置くのが基本である。1台だけだと、そのAZ障害時に他AZからも出口を失う構成になりやすい。固定費と通信量課金がかかるため、コストでも目立つ。
+
+### 1.7 Security Group
+
+Security GroupはENI、つまりネットワークインターフェース単位のstateful firewallである。
+
+```text
+Route Table: 道があるか
+Security Group: 通ってよいか
+```
+
+SGだけ開けてもrouteがなければ届かない。routeがあってもSGが許可しなければ届かない。
+
+SGはallow ruleだけを持ち、明示的なdeny ruleは書けない。許可に一致しない通信は落ちる。
+
+statefulなので、許可された接続の戻り通信は、反対方向のruleを別に書かなくても通るのが基本である。ただし、新規接続を開始する方向のegress/ingressは必要である。
+
+SGのsourceにはCIDRだけでなく、条件を満たせば別SGを指定できる。SG参照は「そのSGが付いたENIから来た通信」を許可する形になる。
+
+ただしSGはworkload identityではない。
+
+```text
+SGで分かること
+  許可されたIP範囲、またはSGを持つENIから来た
+
+SGで分からないこと
+  どのサービスアカウントか
+  どのユーザーに委譲されたか
+  その操作をしてよいか
+```
+
+呼び出し元認証・認可が必要なら、mTLS、IAM、OAuth、アプリ層の認可などを別に設計する。
+
+### 1.8 Network ACL
+
+Network ACLはSubnet単位のstateless firewallである。allowとdenyの両方を書ける。
+
+SGと違いstatefulではないため、戻り通信用のephemeral portも考慮する必要がある。通常はSGが主で、NACLはSubnet境界の粗い制御や明示denyに使う。
+
+### 1.9 DNS
+
+接続方式とは別に、名前解決が必要である。
+
+```text
+api.internal.example.com
+  → DNS
+  → 10.30.1.25 またはInterface EndpointのPrivate IP
+  → route / PrivateLink
+```
+
+PeeringやTGWはIPの道を通すが、相手VPCのPrivate Hosted Zoneが自動で全部見えるわけではない。Route 53 Private Hosted ZoneのVPC associationや、社内DNSの設計が別に必要になる。
+
+PrivateLinkではInterface Endpoint用のDNS名が発行される。条件を満たせばPrivate DNS名を使って、通常のサービス名をInterface Endpointへ解決させることもできる。
+
+---
+
+## 2. ALBとNLB
+
+### 2.1 なぜLoad Balancerが要るのか
+
+サーバ1台へ直接接続するだけならLBは必須ではない。
+
+LBが要るのは、変わり続けるtarget群に対して固定の入口を作りたいときである。
+
+```text
+呼び出し側
+  → ALB / NLB（固定の入口）
+  → Target Group
+  → サーバA / サーバB / ECS Task / Pod
+```
+
+LBがあると次ができる。
+
+- targetが増減・入れ替わっても入口を変えない
+- health checkで異常targetへ送らない
+- 複数AZへ分散する
+- listener portとtarget portを分ける
+- TLS終端やroutingを行う
+
+LBは次の部品でできている。
+
+```text
+Listener
+  何番port、どのprotocolで受けるか
+
+Rule（主にALB）
+  host、path、headerなどで振り分け先を決める
+
+Target Group
+  振り分け先targetの集合とhealth check
+
+Target
+  EC2、IP、ECS Task、Pod、Lambda、ALBなど
+```
+
+### 2.2 ALB
+
+ALBはLayer 7、つまりHTTP/HTTPSを見るLoad Balancerである。
+
+できることの代表例:
+
+- host-based routing
+- path-based routing
+- header、query stringなどによるrule
+- TLS終端
+- HTTP redirect、fixed response
+- WAF連携
+- 認証連携
+
+```text
+api.example.com/v1/*  → api Target Group
+api.example.com/admin/* → admin Target Group
+```
+
+HTTP APIの入口としては通常ALBが素直である。
+
+### 2.3 NLB
+
+NLBはLayer 4、つまりTCP/UDP/TLSなどの接続を流すLoad Balancerである。HTTPのhostやpathでは振り分けない。
+
+向いている場面:
+
+- TCP、UDP、TLS passthrough
+- HTTP以外のprotocol
+- 固定IPが欲しい場面
+- PrivateLinkのEndpoint Serviceの受け口
+- client source IPを保持したい場面
+
+NLBにもhealth checkはある。TCP health checkなら接続できるか、HTTP/HTTPS health checkなら指定pathへの応答を見る。
+
+### 2.4 internalとinternet-facing
+
+ALB/NLBには、internet-facingとinternalがある。
+
+```text
+internet-facing
+  Public Subnetに置く
+  DNS名はPublic IPへ解決される
+  internetから到達しうる
+
+internal
+  Private Subnetに置く
+  DNS名はPrivate IPへ解決される
+  VPC内、またはrouteが通ったネットワークから到達する
+```
+
+別VPCからの社内アクセスなら、通常はinternal ALBでよい。internetへ公開する必要はない。
+
+### 2.5 PrivateLinkでNLBが必須な理由
+
+自前サービスをPrivateLinkで公開する場合、Endpoint Serviceの受け口にはNLBまたはGateway Load Balancerが必要である。普通のAPIサービスならNLBを使う。
+
+ALBを直接Endpoint Serviceにはできない。HTTP routingが必要なら、NLBの後ろにALBを置く。
+
+```text
+Interface Endpoint
+  → PrivateLink
+  → NLB
+  → ALB
+  → Target Group
+  → サービス
+```
+
+NLBのTarget GroupでALBをtargetにする構成である。ただし、部品と課金と障害点が増えるため、path routingなどが本当に必要か確認する。
+
+AWSマネージドサービスへPrivateLink接続する場合は、自分でNLBを作らない。AWS側がEndpoint Serviceを用意している。
+
+---
+
+## 3. ネットワーク同士をつなぐとは何がよいのか
+
+ネットワーク接続は、相手VPCへPrivate IPで到達できる道を通す方式である。
+
+利点:
+
+- 任意のPrivate IPへ到達できる
+- 任意のport、protocolを使いやすい
+- 双方向に新規接続を開始できる
+- サービスごとにInterface Endpointを作らなくてよい
+- 既存の社内ネットワークに近い感覚で移行できる
+- DB、cache、管理portなど、HTTP以外の通信も扱いやすい
+
+代償:
+
+- 到達範囲が広い
+- CIDR重複を避ける必要がある
+- routeとSGの設計ミスが横展開しやすい
+- 相手ネットワークのIP体系を知る必要がある
+- 信頼境界が「特定サービス」ではなく「ネットワーク」へ広がる
+
+```text
+ネットワーク接続
+  道を通して、routeとSGで絞る
+
+PrivateLink
+  道を通さず、特定サービスの窓口だけ出す
+```
+
+PeeringやTGWを使っても、通信は通常internetを通らない。Private IPでAWS内部を通る。PrivateLinkとの違いは「internetを通るかどうか」ではなく、信頼境界の広さである。
+
+---
+
+## 4. VPC Peering
+
+### 4.1 何か
+
+VPC Peeringは、2つのVPCを1対1でつなぐネットワーク接続である。
+
+```text
+VPC A ⇄ VPC B
+```
+
+同じアカウントでも、別アカウントでも、別リージョンでも使える。ただし、制約はある。
+
+### 4.2 構築シーケンス
+
+```text
+1. Requester VPCからPeering接続を申請する
+2. Accepter VPC側が承認する
+3. VPC AのRoute Tableへ、VPC B CIDR → Peeringを追加する
+4. VPC BのRoute Tableへ、VPC A CIDR → Peeringを追加する
+5. 必要なSG ruleを追加する
+6. DNSが必要ならPrivate Hosted Zone associationなどを設定する
+```
+
+Peering接続を作っただけでは通信できない。両側のrouteが必要である。
+
+### 4.3 通信シーケンス
+
+```text
+VPC Aのアプリ
+  → DNSでVPC Bのinternal ALB Private IPを引く
+  → VPC A Route Table: VPC B CIDR → Peering
+  → Peeringを通る
+  → VPC BのALB ENIへ届く
+  → ALB SGが許可するか確認する
+  → Target Groupからhealthy targetを選ぶ
+  → アプリが応答する
+  → VPC B Route Table: VPC A CIDR → Peering
+  → 応答が戻る
+```
+
+### 4.4 制約
+
+- CIDRが重複するVPC同士はPeeringできない
+- transitive routingはできない
+
+```text
+A ⇄ B
+A ⇄ C
+
+この状態でも、BからCへA経由では行けない
+B ⇄ Cが要るなら別にPeeringを作る
+```
+
+- 相手VPCのInternet Gateway、NAT Gateway、VPN、Direct Connectなどを乗り継ぎ先として使うedge-to-edge routingはできない
+- VPC数が増えると接続とrouteが網目状になる
+
+### 4.5 向いている場面
+
+- 接続先が1〜数VPC
+- 構成があまり増えない
+- 固定費を抑えたい
+- 中央ネットワーク基盤がない
+
+Peering接続自体に時間課金はないが、通信量課金やcross-AZなどの条件は別に確認する。
+
+---
+
+## 5. Transit Gateway
+
+### 5.1 何か
+
+Transit Gatewayは、複数VPC、VPN、Direct Connectなどを集約する中央routerである。
+
+```text
+VPC A ─┐
+VPC B ─┤
+VPC C ─┼─ Transit Gateway
+VPN   ─┤
+DX    ─┘
+```
+
+Peeringが1対1の道なら、TGWは中央駅である。
+
+### 5.2 「既存TGWに乗る」とは何か
+
+会社にネットワーク専用アカウントがあり、すでにTGWを運用している場合、自分たちで新しいTGWを作らず、そのTGWへ移行先VPCをattachmentすることである。
+
+```text
+ネットワークアカウント
+  Transit Gateway
+    ├─ チームA VPC attachment
+    ├─ チームB VPC attachment
+    ├─ オンプレミス接続
+    ├─ internet出口
+    └─ 移行先VPC attachment  ← ここへ参加する
+```
+
+別アカウントのTGWはAWS RAMで共有されることが多い。共有されたTGWへ、自分のVPCをattachmentする。
+
+既存TGWに乗ると、次を中央基盤へ寄せられる。
+
+- VPC間routing
+- オンプレミス接続
+- internet出口
+- firewall / inspection
+- route segmentation
+- 監視と運用
+
+代わりに、次は中央基盤のルールに従う。
+
+- CIDR割り当て
+- attachment承認
+- どのVPC同士を通すか
+- route変更手順
+- 料金負担
+
+### 5.3 Attachment
+
+VPC attachmentを作るときは、TGWが使うSubnetをAZごとに指定する。指定したAZにTGW用のENIが置かれる。
+
+```text
+移行先VPC
+  AZ-a: TGW attachment subnet
+  AZ-c: TGW attachment subnet
+  AZ-d: TGW attachment subnet
+```
+
+使いたいAZにattachment subnetがないと、そのAZのresourceからTGWへ到達できない構成になりうる。
+
+### 5.4 Route Tableが2種類ある
+
+TGWでは、VPC側Route TableとTGW側Route Tableの両方を見る。
+
+```text
+VPC A Route Table
+  VPC B CIDR → Transit Gateway
+
+TGW Route Table
+  VPC B CIDR → VPC B attachment
+
+VPC B Route Table
+  VPC A CIDR → Transit Gateway
+```
+
+TGW attachmentは、TGW Route Tableのうち1つへassociationされる。そのRoute Tableが、attachmentから入ってきたpacketの次の行き先を決める。
+
+propagationを有効にすると、VPC CIDRがTGW Route Tableへ自動で入る。環境ごとにRoute Tableを分ければ、devとprodを分離するようなsegmentationができる。
+
+既存TGWでは、attachmentしただけで全VPCへ通るとは限らない。中央側が意図的にrouteを絞っている場合がある。
+
+### 5.5 構築シーケンス
+
+```text
+1. CIDRが既存ネットワークと重複しないか確認する
+2. TGWがRAMで共有されているか確認する
+3. 移行先VPCからTGW attachmentを作る
+4. 必要ならTGW所有アカウントがattachmentを承認する
+5. TGW Route Tableへassociation / propagationを設定する
+6. 移行先VPCのRoute Tableへ、接続元CIDR → TGWを追加する
+7. 接続元VPCのRoute Tableへ、移行先CIDR → TGWを追加する
+8. SGとDNSを設定する
+```
+
+### 5.6 通信シーケンス
+
+```text
+接続元アプリ
+  → DNSで移行先internal ALBのPrivate IPを引く
+  → 接続元Route Table: 移行先CIDR → TGW
+  → TGW Route Table: 移行先CIDR → 移行先attachment
+  → 移行先VPCのALBへ届く
+  → ALBがtargetへ振り分ける
+  → 応答は移行先Route TableからTGWへ戻る
+  → TGW Route Tableが接続元attachmentへ送る
+```
+
+### 5.7 制約とコスト
+
+- 重複CIDR同士は通常のTGW routingではつなげない
+- attachmentごとに時間課金がある
+- 処理した通信量にも課金がある
+- 中央基盤の運用ルールに従う必要がある
+- route設計を間違えると広い範囲へ影響する
+
+接続VPCが少なく将来も増えないならPeeringの方が単純で安いことがある。既存TGWがあるなら、新しくPeeringを張るより既存基盤へ乗る方が会社の標準に合うことが多い。
+
+---
+
+## 6. PrivateLink
+
+### 6.1 何か
+
+PrivateLinkは、接続元VPC内にInterface Endpointを作り、特定のEndpoint Serviceへ専用接続する仕組みである。
+
+```text
+接続元VPC                              移行先VPC
+┌──────────────────────┐              ┌──────────────────────┐
+│ アプリ                │              │ NLB                  │
+│   ↓                  │              │   ↓                  │
+│ Interface Endpoint   │─ PrivateLink ─▶ Target Group        │
+│ ENI / Private IP     │              │   ↓                  │
+│                      │              │ サービス              │
+└──────────────────────┘              └──────────────────────┘
+```
+
+接続元は移行先VPC全体へのrouteを持たない。知っているのは、自分のVPC内にあるInterface EndpointのDNS名またはPrivate IPである。
+
+接続元が知らないもの:
+
+- 移行先VPCのCIDR
+- 移行先NLBのPrivate IP
+- 移行先サーバのPrivate IP
+- 移行先Subnet構成
+
+### 6.2 部品の対応
+
+| 部品 | 置く場所 | 役割 |
+|---|---|---|
+| Endpoint Service | 移行先アカウント | 公開するサービスの登録 |
+| NLB | 移行先VPC | Endpoint Serviceの受け口 |
+| Target Group | 移行先VPC | NLBの振り分け先 |
+| Interface Endpoint | 接続元VPC | 自VPC内の入口ENI |
+| Endpoint SG | 接続元VPC | Interface Endpointへ入れる通信の制御 |
+| Allowed principal | 移行先側設定 | Endpointを作ってよいアカウント等の許可 |
+
+### 6.3 あらかじめ紐付ける
+
+Interface Endpointは、作成時にEndpoint Service名を指定して紐付ける。
+
+移行先がEndpoint Serviceを作ると、次のようなservice nameが発行される。
+
+```text
+com.amazonaws.vpce.ap-northeast-1.vpce-svc-xxxxxxxxxxxxxxxxx
+```
+
+接続元はこのservice nameを指定してInterface Endpointを作る。
+
+```text
+移行先
+  NLBを作る
+  Endpoint Serviceとして公開する
+  service nameを接続元へ渡す
+  接続してよいprincipalを許可する
+
+接続元
+  service nameを指定してInterface Endpointを作る
+  置くSubnetを選ぶ
+  SGを付ける
+  必要なら移行先が接続を承認する
+```
+
+アプリがリクエストのたびに行き先NLBを選ぶわけではない。Interface Endpointを作った時点で、行き先Endpoint Serviceが固定されている。
+
+### 6.4 Interface EndpointのIPとDNS
+
+Interface Endpointを作ると、指定したSubnetごとにENIが作られ、Private IPが割り当てられる。
+
+```text
+接続元VPC
+  AZ-a Subnet: Interface Endpoint ENI 10.10.1.50
+  AZ-c Subnet: Interface Endpoint ENI 10.10.2.50
+```
+
+アプリは通常IPを直接書かず、DNS名を使う。
+
+```text
+vpce-xxxx.vpce-svc-yyyy.ap-northeast-1.vpce.amazonaws.com
+```
+
+Private DNSを設定できる場合は、通常のサービス名をInterface Endpointへ解決させる。
+
+```text
+api.internal.example.com
+  → Interface EndpointのPrivate IP
+```
+
+TLSを使う場合は、DNS名と証明書のSAN、SNIが合うように設計する。IP直書きは証明書検証やAZ分散の面で避ける。
+
+### 6.5 構築シーケンス
+
+移行先側:
+
+```text
+1. サービスを複数AZへ配置する
+2. Target Groupを作り、targetを登録する
+3. internal NLBを作り、listenerをTarget Groupへ向ける
+4. NLBをEndpoint Serviceとして公開する
+5. 接続を許可するAWSアカウント等のprincipalを設定する
+6. 承認が必要な設定なら、接続申請を承認する運用を決める
+7. service nameと利用port、DNS名、TLS条件を接続元へ渡す
+```
+
+接続元側:
+
+```text
+1. service nameを指定してInterface Endpointを作る
+2. 使うAZのSubnetを選ぶ
+3. Interface Endpoint用SGを作る
+4. アプリからEndpoint DNS名へ接続できるようにする
+5. 必要ならPrivate DNSを設定する
+```
+
+### 6.6 通信シーケンス
+
+```text
+接続元アプリ
+  → DNSでInterface EndpointのPrivate IPを引く
+  → 自VPC内のInterface Endpoint ENIへTCP接続する
+  → Endpoint SGが許可するか確認する
+  → PrivateLinkを通って移行先NLBへ届く
+  → NLB listenerがTarget Groupへ振り分ける
+  → healthy targetのサービスが応答する
+  → 応答がPrivateLinkを通って戻る
+```
+
+接続元Route Tableに移行先CIDRへのrouteは要らない。Interface EndpointのIPは自VPC内にあるため、local routeで届く。
+
+### 6.7 方向性
+
+PrivateLinkの新規接続は、原則として接続元からEndpoint Serviceへの方向である。応答は戻るが、移行先が同じEndpointを使って接続元へ新規接続を開始するわけではない。
+
+双方向に新規接続が必要なら、次を検討する。
+
+- Peering / TGWでネットワークをつなぐ
+- 反対方向にもEndpoint ServiceとInterface Endpointを作る
+- queueやeventなど、接続方向を一方向へ寄せる設計にする
+
+### 6.8 Source IPの見え方
+
+PrivateLink経由で移行先アプリが見るsource IPは、通常、接続元アプリのIPではなくNLB nodeのPrivate IPになる。
+
+接続元IPやInterface Endpoint IDが必要なら、NLBのProxy Protocolを有効にしてheaderから取得する設計がある。ただし、target側アプリやproxyがProxy Protocolを正しく処理できる必要がある。
+
+IP allowlistだけで呼び出し元を識別する設計は、PrivateLinkでは崩れやすい。認証・認可はアプリ層でも行う。
+
+### 6.9 向いている場面
+
+- 特定サービスだけ公開したい
+- 相手へVPC全体のrouteを渡したくない
+- CIDRが重複している
+- 接続元アカウントが増える
+- サービス提供者と利用者の責任境界を明確にしたい
+- 移行先のIP体系を隠したい
+
+### 6.10 代償
+
+- サービスごとにEndpoint ServiceとInterface Endpointが要る
+- 接続元VPCごとにInterface Endpointが要る
+- AZごとにInterface Endpoint ENIの時間課金がかかる
+- 通信量課金がある
+- NLBの固定費と容量課金がある
+- HTTP path routingが欲しいとNLBの後ろにALBが要る場合がある
+- 任意の宛先へ自由に接続する用途には向かない
+
+---
+
+## 7. Interface EndpointとGateway Endpoint
+
+VPC Endpointには主に2種類ある。
+
+### 7.1 Interface Endpoint
+
+```text
+アプリ
+  → Interface Endpoint ENI（Private IP）
+  → PrivateLink
+  → AWSサービス、またはEndpoint Service
+```
+
+特徴:
+
+- Subnet内にENIとPrivate IPを持つ
+- SGを付けられる
+- PrivateLinkを使う
+- 多くのAWSサービスと自前Endpoint Serviceに使える
+- AZごとの時間課金と通信量課金がある
+
+### 7.2 Gateway Endpoint
+
+Gateway EndpointはAmazon S3とAmazon DynamoDB専用である。
+
+```text
+アプリ
+  → Route Tableのprefix list route
+  → Gateway Endpoint
+  → S3 / DynamoDB
+```
+
+特徴:
+
+- ENIもPrivate IPも持たない
+- SGを付けられない
+- PrivateLinkではない
+- Route Tableへprefix list宛てのrouteが入る
+- 追加料金はない
+- 自前サービスを公開する用途には使えない
+
+S3とDynamoDBはGateway EndpointとInterface Endpointの両方をサポートする。同一VPC内から使うだけなら、通常は無料のGateway Endpointが素直である。オンプレミスや別VPC、別リージョンからPrivate IPで到達したい場合はInterface Endpointを検討する。
+
+覚え方:
+
+```text
+Interface Endpoint = IPを持つ入口
+Gateway Endpoint   = Route Tableの行き先
+```
+
+---
+
+## 8. VPC Lattice
+
+VPC Latticeは、VPCやアカウントをまたぐサービス同士の接続を、サービス単位で管理する基盤である。
+
+```text
+接続元VPC ─┐
+           ├─ Service Network ─ サービスA
+接続元VPC ─┘                  └ サービスB
+```
+
+特徴:
+
+- サービス単位で公開する
+- HTTP/HTTPS/gRPCなどのapplication routingを扱える
+- IAM auth policyで呼び出し元principalを認可できる
+- RAMでserviceやservice networkを共有できる
+- TCP resource向けのresource configurationもある
+
+PrivateLinkとの違いは、Latticeがサービス接続と認可の管理基盤まで含む点である。ただし、会社の標準基盤、対応protocol、料金、運用習熟度を確認する必要がある。
+
+IAM認可を使えることは強いが、アプリ固有のユーザー委譲や操作単位の認可まで自動で解決するわけではない。
+
+---
+
+## 9. Shared VPC
+
+Shared VPCは、中央アカウントが所有するVPCのSubnetを、複数アカウントへ共有する方式である。
+
+```text
+ネットワークアカウント
+  VPC
+    ├─ Subnet A → チームAアカウントへ共有
+    ├─ Subnet B → チームBアカウントへ共有
+    └─ Subnet C → チームCアカウントへ共有
+```
+
+各チームは共有Subnet内に自分のresourceを作る。VPC、Subnet、Route Table、NAT、TGW attachmentなどは中央側が管理する。
+
+利点:
+
+- CIDRとrouteを中央で統一できる
+- VPC数を増やしすぎない
+- ネットワーク運用を集約できる
+
+代償:
+
+- 同じVPCを共有するため、信頼境界はPrivateLinkより広い
+- route変更を中央へ依頼する必要がある
+- Subnet容量やIP枯渇を全体で管理する必要がある
+
+---
+
+## 10. 方式比較
+
+| 方式 | 何をつなぐか | 相手IPを知るか | CIDR重複 | 双方向新規接続 | 主な制御 |
+|---|---|---|---|---|---|
+| VPC Peering | VPC同士 | 知る | 不可 | 可 | Route Table、SG |
+| Transit Gateway | 多数VPC・拠点 | 知る | 原則不可 | 可 | TGW Route Table、SG |
+| PrivateLink | 特定サービス | 知らない | 可 | 原則一方向 | Allowed principal、Endpoint SG |
+| VPC Lattice | サービス同士 | 原則隠れる | 扱いやすい | 設計次第 | IAM auth policy、SG |
+| Shared VPC | 同じSubnet | 知る | 同一VPC内 | 可 | SG、中央route |
+
+料金の形:
+
+| 方式 | 固定費の出方 | 通信量課金 |
+|---|---|---|
+| VPC Peering | 接続自体は無料 | 条件により発生 |
+| Transit Gateway | attachmentごと | 発生 |
+| PrivateLink | Interface EndpointのAZごと + NLB | 発生 |
+| VPC Lattice | serviceごと | 発生 |
+| Gateway Endpoint | 無料 | Endpoint料金なし |
+
+正確な金額はリージョンと時期で変わるため、見積もり時に公式料金を確認する。
+
+---
+
+## 11. 移行ケースでの判断順序
+
+社内サーバ群をAWSへ移し、別VPC、場合によっては同じAWS Organizations内の別アカウントから呼ばれるケースでは、次の順で確認する。
+
+### 11.1 既存基盤があるか
+
+最初に確認すること:
+
+- 既存Transit Gatewayがあるか
+- Shared VPCが標準か
+- CIDR割り当てルールがあるか
+- internet出口やfirewall inspectionが中央集約されているか
+- PrivateLinkやVPC Latticeの社内標準があるか
+
+既存基盤があるなら、それへ乗ることが前提になる場合が多い。技術的に可能でも、独自Peeringが標準違反になることがある。
+
+### 11.2 接続元はどれくらい増えるか
+
+```text
+1〜数VPCで固定
+  Peeringも候補
+
+多数VPC、アカウント、拠点へ増える
+  TGWが候補
+
+利用者アカウントが不特定に増える
+  PrivateLinkが候補
+```
+
+### 11.3 公開範囲を絞れるか
+
+```text
+特定APIの443だけ
+  PrivateLinkが強い
+
+複数サービス、複数port、DB、管理系通信
+  Peering / TGWが素直
+```
+
+### 11.4 CIDRは重複していないか
+
+```text
+重複している
+  Peering / TGWは難しい
+  PrivateLinkを検討する
+
+重複していない
+  ネットワーク接続も候補になる
+```
+
+### 11.5 双方向接続が要るか
+
+```text
+接続元から移行先へ呼ぶだけ
+  PrivateLinkで足りる
+
+移行先から接続元へ新規接続も要る
+  Peering / TGW、または逆向きPrivateLinkを検討する
+```
+
+### 11.6 認証・認可をどこでやるか
+
+ネットワーク方式を決めても、次は別に決める。
+
+- 呼び出し元workloadをどう認証するか
+- mTLSを使うか
+- IAM署名を使うか
+- OAuth access tokenを使うか
+- ユーザー委譲をどう伝えるか
+- 監査ログに誰を残すか
+
+SG、PrivateLink、TGWは到達性を制御する。workload identityや委譲の証明にはならない。
+
+---
+
+## 12. 代表構成
+
+### 12.1 既存TGW + internal ALB
+
+```text
+接続元アカウント / VPC
+  アプリ
+    ↓ DNS: api.internal.example.com
+    ↓ Route: 移行先CIDR → TGW
+  Transit Gateway
+    ↓
+移行先アカウント / VPC
+  internal ALB
+    ↓ Target Group
+  サービス
+```
+
+向いている条件:
+
+- 会社に既存TGWがある
+- CIDRが管理されている
+- 複数サービスや複数portが必要
+- 双方向通信が必要
+
+### 12.2 PrivateLink + NLB
+
+```text
+接続元アカウント / VPC
+  アプリ
+    ↓ DNS: api.internal.example.com
+  Interface Endpoint
+    ↓ PrivateLink
+移行先アカウント / VPC
+  NLB
+    ↓ Target Group
+  サービス
+```
+
+向いている条件:
+
+- 特定サービスだけ公開したい
+- CIDR重複がある
+- 相手へrouteを渡したくない
+- 利用者が増える
+
+### 12.3 PrivateLink + NLB + ALB
+
+```text
+Interface Endpoint
+  → PrivateLink
+  → NLB
+  → ALB
+  → サービス
+```
+
+HTTP host/path routing、WAF、ALB認証連携などが必要な場合の構成である。部品が増えるため、NLBだけで足りない理由を明確にする。
+
+---
+
+## 13. 障害切り分け
+
+### 13.1 共通の順番
+
+```text
+1. DNS名が期待したPrivate IPへ解決されるか
+2. 接続元Route Tableに往路があるか
+3. 移行先Route Tableに復路があるか
+4. SGとNACLが許可しているか
+5. LB listenerが正しいportで待ち受けているか
+6. Target Groupのhealthがhealthyか
+7. アプリが正しいportで待ち受けているか
+8. TLS証明書、SNI、Host headerが合っているか
+9. 認証・認可が通っているか
+```
+
+症状の切り分け:
+
+| 症状 | 疑う場所 |
+|---|---|
+| DNS解決できない | Private Hosted Zone、Private DNS、Resolver |
+| timeout | route、SG、NACL、到達性 |
+| connection refused | listener、target port、アプリ停止 |
+| ALB 502 | target応答不正、TLS、target health |
+| ALB 503 | healthy targetなし、rule不一致 |
+| TLS error | 証明書SAN、SNI、信頼チェーン |
+| 401 / 403 | 認証・認可、WAF、auth policy |
+
+### 13.2 Peeringで届かない
+
+確認すること:
+
+- Peeringがactiveか
+- 両側Route Tableに相手CIDRへのrouteがあるか
+- route先が正しいPeering IDか
+- SGが接続元CIDRまたはSGを許可しているか
+- DNSがPublic IPではなくPrivate IPを返しているか
+- transitive routingを前提にしていないか
+
+### 13.3 TGWで届かない
+
+確認すること:
+
+- attachmentがavailableか
+- 使うAZにattachment subnetがあるか
+- VPC側Route TableにTGWへのrouteがあるか
+- TGW Route Table associationが正しいか
+- propagationまたはstatic routeで相手CIDRが入っているか
+- 復路のTGW Route Tableが正しいか
+- CIDR重複でpropagationされていない可能性はないか
+- 中央基盤のsegmentationで意図的に止められていないか
+
+### 13.4 PrivateLinkで届かない
+
+確認すること:
+
+- Interface Endpointがavailableか
+- 接続申請が承認されているか
+- Allowed principalに接続元アカウントが入っているか
+- Interface EndpointのSubnet AZとNLBのAZが合っているか
+- Endpoint SGがアプリからのportを許可しているか
+- DNSがInterface Endpoint IPを返しているか
+- NLB listenerとTarget Group healthが正常か
+- NLB SGやtarget SGがPrivateLink trafficを許可しているか
+- TLS証明書の名前が接続DNS名と合っているか
+
+Interface Endpointはpingに応答しないことがある。疎通確認にはTCP接続確認を使う。
+
+---
+
+## 14. よくある誤解
+
+### PrivateLinkがないとinternetを通る
+
+違う。PeeringやTGWでもPrivate IPでAWS内部を通る。PrivateLinkとの違いは信頼境界の広さである。
+
+### SGを開ければ届く
+
+違う。routeがなければ届かない。
+
+```text
+Route Table = 道
+Security Group = 許可
+```
+
+### Public Subnetに置かないと別VPCから届かない
+
+違う。routeが通っていればPrivate Subnetのinternal ALBへ届く。
+
+### Interface Endpointは相手VPCの入口
+
+違う。Interface Endpointは接続元VPCの中にある入口である。相手側の受け口はEndpoint ServiceとNLBである。
+
+### 接続元はNLBのIPを指定する
+
+違う。接続元は自VPC内のInterface Endpoint DNS名を指定する。NLBのIPは移行先VPC内部のもので、接続元からは見えない。
+
+### Gateway Endpointで自前サービスを公開できる
+
+できない。Gateway EndpointはS3とDynamoDB専用で、自前サービス公開には使えない。
+
+### TGWへattachmentすれば全VPCへ通る
+
+限らない。TGW Route Tableのassociation、propagation、segmentationで到達範囲が決まる。
+
+### SGやPrivateLinkを通れば認証済み
+
+違う。到達性とidentityは別である。呼び出し元認証・認可は別に設計する。
+
+---
+
+## 15. 用語集
+
+| 用語 | 一言 |
+|---|---|
+| VPC | AWS内の仮想ネットワーク |
+| Subnet | VPCをAZごとに切り分けた範囲 |
+| CIDR | IP範囲の表記 |
+| Route Table | 宛先ごとの次の行き先 |
+| Security Group | ENI単位のstateful firewall |
+| NACL | Subnet単位のstateless firewall |
+| IGW | VPCとinternetの境界 |
+| NAT Gateway | Private Subnetからのinternet出口 |
+| ALB | HTTP/HTTPSを見るLayer 7 LB |
+| NLB | TCP/UDP/TLSを流すLayer 4 LB |
+| Target Group | LBの振り分け先集合 |
+| Peering | VPC同士の1対1接続 |
+| Transit Gateway | 多数ネットワークを集約する中央router |
+| Attachment | VPCなどをTGWへ接続する単位 |
+| PrivateLink | 特定サービスへの専用接続の仕組み |
+| Endpoint Service | PrivateLinkで公開されるサービス登録 |
+| Interface Endpoint | 接続元VPC内の入口ENI |
+| Gateway Endpoint | S3/DynamoDB向けroute table方式endpoint |
+| VPC Lattice | サービス単位の接続・認可基盤 |
+| Shared VPC | 中央VPCのSubnetを複数アカウントで共有する方式 |
+| RAM | AWSリソースを別アカウントへ共有する仕組み |
+| ENI | Elastic Network Interface。仮想NIC |
+| AZ | Availability Zone。リージョン内の分離された設備群 |
+
+---
+
+## 16. 公式ドキュメント
+
+- [How Amazon VPC works](https://docs.aws.amazon.com/vpc/latest/userguide/how-it-works.html)
+- [How VPC peering connections work](https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html)
+- [Transit gateways](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-transit-gateways.html)
+- [Amazon VPC attachments in AWS Transit Gateway](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html)
+- [How AWS Transit Gateway works](https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html#TGW_Scenarios)
+- [Create a service powered by AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html)
+- [Access an AWS service using an interface VPC endpoint](https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html)
+- [Gateway endpoints](https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html)
+- [AWS PrivateLink connectivity options](https://docs.aws.amazon.com/whitepapers/latest/aws-vpc-connectivity-options/aws-privatelink.html)
+- [VPC Lattice service network access settings](https://docs.aws.amazon.com/vpc-lattice/latest/ug/service-network-access.html)
