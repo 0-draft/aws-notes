@@ -21,6 +21,11 @@ AWSのネットワーク、コンピュート、コストで忘れやすいこ�
    - EC2 / ECS / EKSの違い
    - ネットワーク課金
    - 見積もりの出し方
+3. [RDS vs DynamoDB](docs/rds-vs-dynamodb.md)
+   - SQLで後から聞くDBと、keyで引くDBの違い
+   - Partition Key、Query、Scan、GSI
+   - Multi-AZ standbyとRead Replicaの違い
+   - 判断チェックリスト
 
 ## 判断の骨格
 
