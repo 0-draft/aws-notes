@@ -9,6 +9,27 @@
 
 もう少し正確に言うと、違いは単なるSQL vs NoSQLではない。
 
+```text
+RDS
+  DB側にSQLを処理するquery engineがある
+  join、集計、条件検索、制約をDB側でやってくれる
+  その代わり、処理は基本的にDB instanceのCPUと接続数に集まる
+
+DynamoDB
+  keyでitemを引くのが中心
+  複雑な処理はアプリ側か、書き込み時の複製でやる
+  その代わり、keyごとにpartitionへ分散して大量trafficを捌ける
+```
+
+本質的にはどちらもindexやkeyをたどってデータを取っている。違うのは、**探し方を誰が決めるか**である。
+
+- RDSでは、欲しい結果をSQLで宣言し、どのindexを使うか、joinをどう実行するかはDBのoptimizerが決める。
+- DynamoDBでは、探し方までアプリ側が指定する。keyの並び自体が、探し方を埋め込んだ物理配置になる。
+
+「聞き方を先に決める」とは、画面やAPIがDBへ何を聞くかを先に列挙し、その質問専用のkey、つまり**棚の並び方を先に決める**という意味である。
+
+注文書で考えると分かりやすい。RDSは注文書を1か所に置き、後から `status` などの索引を足して聞き方を増やしやすい。DynamoDBで「userごとの棚」に並べた場合、「userの注文一覧」は速いが、「未発送の注文全部」はその棚では一気に取れない。Scanするか、`status` 用の別の棚であるGSIを用意する必要がある。
+
 | 観点 | RDS | DynamoDB |
 |---|---|---|
 | 実体 | PostgreSQL、MySQLなどをAWSが運用する | AWS独自の分散key-value / document DB |
@@ -20,6 +41,35 @@
 | 運用単位 | DB instance、storage、connection | table、capacity、index |
 | 課金感 | instance時間 + storage | request / capacity + storage + index |
 | 向く問い | 後から増える、複雑、関係をたどる | 事前に決まった、keyで引く、大量 |
+
+### Redisとの違い
+
+DynamoDBはkeyで引く点ではRedisっぽいが、役割は違う。
+
+```text
+Redis
+  他ホストと共有したい高速なメモリ
+  cache、session、counter、lock、queue、ranking
+  消えても再生成できる、または短命でよいデータ向き
+  Sorted SetやListなどのdata structure操作が強い
+
+DynamoDB
+  他ホストと共有したい永続的なkey-value
+  消えたら困るデータの正本にもできる
+  TTL、backup、replication、水平scaleがある
+  Redisほど低latencyではなく、data structure操作も弱い
+
+RDS
+  他ホストと共有したい永続的な関係データ
+  消えたら困る
+  聞き方はSQLで後から増やせる
+```
+
+たとえばtoken revocationは、`token ID -> revoked / expires_at` という形で、消えたら「失効していない」ことになって困る。一方で聞き方はtoken IDで引くだけで、期限が来たらTTLで消せる。ここがDynamoDB向きである。
+
+sessionも、Redisなら高速だが消えたら再ログインで済む場合に向く。DynamoDBなら正本として残しつつ、ECS Taskが何台増えても同じsessionを引ける。
+
+逆に、ただcacheしたいだけならDynamoDBは少し重い。latencyもRedisより大きく、読み書き課金もかかる。
 
 ---
 
@@ -518,6 +568,47 @@ DynamoDBで見るもの:
 
 RDSはinstanceの健康を見る。DynamoDBはkey分布とcapacityを見る。
 
+### なぜDynamoDBはDBサーバ運用が要らなくなるのか
+
+「運用ゼロ」ではなく、**DBサーバという箱の面倒を見なくていい**という意味である。
+
+AWS側には最初から巨大な分散DBのfleetがある。DynamoDBでtableを作ると、AWSが裏側でデータをpartitionへ分け、複数AZへ複製し、requestを適切なpartitionへ振り分ける。
+
+```text
+app
+  -> DynamoDB API
+       -> keyを見てpartitionを特定
+       -> 複製されたstorageから読む／書く
+```
+
+利用者から見えるのはAPIだけで、特定のDBサーバへ接続しているわけではない。trafficが増えたらAWSがpartitionを増やしたり分けたりする。だからinstance classも接続数も出てこない。
+
+RDSは、PostgreSQLやMySQLという既存DB engineを、利用者ごとのinstance/clusterとして動かす形に近い。
+
+```text
+app
+  -> 接続
+  -> RDS instance上のPostgreSQL
+       -> SQL処理
+       -> storage
+```
+
+AWSがOSやbackupを面倒見ても、「このPostgreSQLを何CPU、何GB memoryで動かすか」は利用者の設計として残る。
+
+```text
+RDS
+  DBサーバを借りる
+  AWSが管理を手伝う
+
+DynamoDB
+  DBというAPIを借りる
+  サーバ群はAWSの内部実装
+```
+
+key中心で単純だからこそ、AWS側でpartition分散しやすく、サーバを見せない形にできた。運用が消えるのではなく、**箱の管理から、データの置き方とtrafficの管理へ移る**。
+
+これはECS FargateでNode運用が消えるのと似ている。containerの設計やcost管理は残るが、Nodeのpatchやcapacityは持たなくていい。
+
 ---
 
 ## 7. 判断チェックリスト
@@ -546,6 +637,20 @@ RDSはinstanceの健康を見る。DynamoDBはkey分布とcapacityを見る。
 
 DynamoDBを選ぶ理由は「NoSQLだから速い」ではなく、「access patternが固定されていて、keyで引く形に落とせるから」である。
 
+チームで判断する場合は、個別の製品で毎回説得するより、デフォルトと例外条件を先に決める方が進めやすい。
+
+```text
+デフォルト
+  DB: RDS
+  理由: チームのSQL知見、後から聞き方を増やせる逃げ道
+
+例外
+  access patternが固定され、高trafficやTTLが効くならDynamoDB
+  session、token revocation、rate limit counterなど
+```
+
+チームの知見は、障害時に誰が直せるか、レビューできるか、運用できるかまで含めた立派な設計条件である。DynamoDBが本当に効く場所だけ一点突破する方が、AWS推進としても強い。
+
 ---
 
 ## 8. よくある誤解
@@ -553,6 +658,22 @@ DynamoDBを選ぶ理由は「NoSQLだから速い」ではなく、「access pat
 ### DynamoDBはschemaがないから設計不要
 
 違う。attributeは柔軟だが、key設計は厳密に必要である。設計をサボるとScanしかできなくなる。
+
+### DynamoDBでもRDSっぽくできるのでは
+
+できる。user table、order tableのように分けて置くこともできるし、GSIを増やせばいろんな引き方も作れる。
+
+ただし、RDSっぽくするほど、**RDSがやってくれていた仕事をアプリ側でやる**ことになる。
+
+たとえば注文とuser名を一緒に出す場合、RDSならjoinで済む。DynamoDBなら、status用GSIで注文を取り、user_idを集め、userを別途まとめて取り、アプリ側でくっつける。
+
+集計も同じで、「今月の売上合計」はRDSなら `SUM(amount)`。DynamoDBなら対象itemを読んでアプリで足すか、書き込み時に集計itemを更新しておく。
+
+制約も違う。RDSは「存在しないuser_idの注文は入らない」をforeign keyで守れる。DynamoDBはアプリ側で確認するしかない。
+
+逆にRDSでDynamoDBっぽく、keyだけで引く使い方もできる。ただし接続数、instance scale、TTL、運用はRDSのままである。
+
+結局、できるかどうかではなく、**どちらの得意な形に寄せるとアプリが楽になるか**である。
 
 ### RDSはscaleしない
 

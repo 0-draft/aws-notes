@@ -23,8 +23,10 @@ AWSのネットワーク、コンピュート、コストで忘れやすいこ�
    - 見積もりの出し方
 3. [RDS vs DynamoDB](docs/rds-vs-dynamodb.md)
    - SQLで後から聞くDBと、keyで引くDBの違い
+   - Redisとの違い、棚の並び方としてのkey設計
    - Partition Key、Query、Scan、GSI
    - Multi-AZ standbyとRead Replicaの違い
+   - なぜDynamoDBはDBサーバ運用が要らなくなるのか
    - 判断チェックリスト
 
 ## 判断の骨格
