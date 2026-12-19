@@ -68,7 +68,7 @@ flowchart TB
 
 RDSは「データを正しく置いて、聞き方は後から考える」。DynamoDBは「聞き方を先に決めて、その質問に合う棚へ置く」。
 
-### Redisとの違い
+### 0.1 Redisとの違い
 
 DynamoDBはkeyで引く点ではRedisっぽいが、役割は違う。
 
@@ -98,6 +98,21 @@ sessionも、Redisなら高速だが消えたら再ログインで済む場合�
 逆に、ただcacheしたいだけならDynamoDBは少し重い。latencyもRedisより大きく、読み書き課金もかかる。
 
 ---
+
+### 章立て
+
+```text
+0 全体像と一行
+1 RDSとは何か
+2 DynamoDBとは何か
+3 設計の順序が逆
+4 例で比べる
+5 コストの出方
+6 運用で見るもの
+7 判断チェックリスト
+8 よくある誤解
+9 公式ドキュメント
+```
 
 ## 1. RDSとは何か
 
@@ -594,7 +609,7 @@ DynamoDBで見るもの:
 
 RDSはinstanceの健康を見る。DynamoDBはkey分布とcapacityを見る。
 
-### なぜDynamoDBはDBサーバ運用が要らなくなるのか
+### 6.1 なぜDynamoDBはDBサーバ運用が要らなくなるのか
 
 「運用ゼロ」ではなく、**DBサーバという箱の面倒を見なくていい**という意味である。
 
@@ -681,11 +696,11 @@ DynamoDBを選ぶ理由は「NoSQLだから速い」ではなく、「access pat
 
 ## 8. よくある誤解
 
-### DynamoDBはschemaがないから設計不要
+### 8.1 DynamoDBはschemaがないから設計不要
 
 違う。attributeは柔軟だが、key設計は厳密に必要である。設計をサボるとScanしかできなくなる。
 
-### DynamoDBでもRDSっぽくできるのでは
+### 8.2 DynamoDBでもRDSっぽくできるのでは
 
 できる。user table、order tableのように分けて置くこともできるし、GSIを増やせばいろんな引き方も作れる。
 
@@ -701,23 +716,23 @@ DynamoDBを選ぶ理由は「NoSQLだから速い」ではなく、「access pat
 
 結局、できるかどうかではなく、**どちらの得意な形に寄せるとアプリが楽になるか**である。
 
-### RDSはscaleしない
+### 8.3 RDSはscaleしない
 
 違う。instanceを大きくし、read replicaを足し、cacheを置けばかなりscaleする。苦手なのは、書き込みを無制限に水平分散することである。
 
-### DynamoDBはtransactionできない
+### 8.4 DynamoDBはtransactionできない
 
 違う。ACID transactionはある。ただしRDSのSQL transactionとは制約と使い方が違う。
 
-### Multi-AZ standbyは読み取りに使える
+### 8.5 Multi-AZ standbyは読み取りに使える
 
 通常RDSのstandbyはfailover用で、読み取りtrafficは受けない。読み取り分散はRead Replicaである。
 
-### DynamoDBはVPCの中に置く
+### 8.6 DynamoDBはVPCの中に置く
 
 違う。DynamoDBはAWS APIとして使う。VPCからprivateに接続したい場合はVPC Endpointを使う。
 
-### RDSは古くてDynamoDBが新しい
+### 8.7 RDSは古くてDynamoDBが新しい
 
 違う。問い合わせの柔軟さと水平scaleのどちらを買うかという選択である。
 

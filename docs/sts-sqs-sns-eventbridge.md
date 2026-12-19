@@ -2,7 +2,7 @@
 
 名前が似ていて混ざりやすい4つを、役割で切り分けるためのメモ。
 
-## 最初に思い出す一行
+## 0. 一行で思い出す
 
 > **STSは鍵、SQSは列、SNSは拡声器、EventBridgeは振り分け係。**
 
@@ -18,7 +18,7 @@ EventBridge
 
 「配る」と「振り分ける」は排他的な違いではなく、重心の違い。
 
-## 全体像
+## 1. 全体像
 
 ```text
 STS          一時的な資格情報を発行する
@@ -73,7 +73,23 @@ flowchart TB
 
 SNSとEventBridgeはどちらも複数へ配れて、どちらも条件で絞れる。違いは、SNSがtopic中心の配布、EventBridgeがevent内容とrule中心のroutingという重心にある。
 
-## STS
+### 章立て
+
+```text
+0  全体像と一行
+1  全体像
+2  STS
+3  SQS
+4  Pub/Sub
+5  SNS
+6  EventBridge
+7  SNSとEventBridgeの違い
+8  選び方
+9  よくある組み合わせ
+10 注意
+```
+
+## 2. STS
 
 Security Token Service。IAM Roleを引き受けて、一時的なAWS credentialをもらうための入口。
 
@@ -88,7 +104,7 @@ ECS Task
 
 認証・認可の言葉で言えば、STSは**委譲と一時credential発行**の部品。
 
-### 向きに注意する
+### 2.1 向きに注意する
 
 ```text
 AWSへ入る
@@ -105,7 +121,7 @@ AWSから出る
 
 どちらもWeb Identity Tokenと呼ばれることがあるので、名前だけで判断せず、issuer、verifier、`sub`、`aud`を見る。
 
-## SQS
+## 3. SQS
 
 仕事の待ち行列。送る側と処理する側を切り離す。
 
@@ -116,7 +132,7 @@ API -> SQS -> worker
 
 workerが落ちてもjobはqueueに残る。処理が遅ければqueueが溜まり、workerを増やして捌く。
 
-### 受け取り方
+### 3.1 受け取り方
 
 SQSはpull型。workerがqueueへmessageを取りに行く。
 
@@ -126,7 +142,7 @@ worker -> SQS queueからmessageを取り出す
 
 処理中はvisibility timeoutの間、他のworkerから見えにくくなる。処理に成功したらmessageを削除する。失敗して削除されなければ、後で再び見えるようになる。
 
-### 大事な性質
+### 3.2 大事な性質
 
 ```text
 基本はat-least-once
@@ -141,7 +157,7 @@ worker -> SQS queueからmessageを取り出す
 
 SQSは「後でやる仕事を失わずに並べる箱」。
 
-## Pub/Sub
+## 4. Pub/Sub
 
 Pub/Subは製品名ではなく、送り方のパターン。Publish / Subscribeの略。
 
@@ -171,7 +187,7 @@ Pub/Subだと、注文サービスはtopicへ1回投げるだけ。受け取り�
                     -> 分析
 ```
 
-### 取り出すのか、配られるのか
+### 4.1 取り出すのか、配られるのか
 
 Pub/Subの本質は、受け取り方ではなく、**PublisherがSubscriberを直接知らなくていいこと**。取り出すか配られるかは実装で変わる。
 
@@ -181,7 +197,7 @@ Kafka         Subscriberがtopicのログを読みに行く
 Redis Pub/Sub 購読中の相手へその場で流す。聞いてない分は消える
 ```
 
-## SNS
+## 5. SNS
 
 Simple Notification Service。AWSのPub/Subサービスで、1つのmessageを複数の購読者へ配る。
 
@@ -195,7 +211,7 @@ Simple Notification Service。AWSのPub/Subサービスで、1つのmessageを�
 
 SQSが「1つの仕事を誰か1人が処理する」なら、SNSは「1つの出来事をみんなへ知らせる」。
 
-### 受け取り方
+### 5.1 受け取り方
 
 SNSの場合は、取り出すのではなく配られる。
 
@@ -205,7 +221,7 @@ Publisher -> SNS topic -> Subscriberへpush
 
 Subscriberは「このtopicの通知をここへ送って」と登録しておく。messageが来たらSNSがLambda、SQS、HTTPS endpointなどへ送る。
 
-### SQSとの組み合わせ
+### 5.2 SQSとの組み合わせ
 
 よくある形はSNS -> SQS。
 
@@ -216,11 +232,11 @@ SQS  溜めて、workerが確実に処理する
 
 配るだけでは受け手が落ちている間に困るので、重要な処理ではSQSを挟んでqueueに残す。
 
-### 条件で絞ることもできる
+### 5.3 条件で絞ることもできる
 
 SNSでもfilter policyを使えば、購読者ごとに受け取るmessageを絞れる。ただし本業はfan-outで、複雑なroutingの制御盤ではない。
 
-## EventBridge
+## 6. EventBridge
 
 出来事のルーター。eventの中身を見て、条件に合うtargetへ振り分ける。
 
@@ -232,7 +248,7 @@ event: order.completed, amount=10000
 
 AWSサービスの状態変化を受けたり、SaaSや自前アプリのeventを集めたりできる。定期実行の入口として使われることもあるが、現在はEventBridge Schedulerという別部品もある。
 
-### 真ん中にあるもの
+### 6.1 真ん中にあるもの
 
 ```text
 SNS
@@ -249,7 +265,7 @@ EventBridge
 
 一行なら、**SNSはtopicへ投げて配る、EventBridgeはbusへ投げてruleで振り分ける**。
 
-## SNSとEventBridgeの違い
+## 7. SNSとEventBridgeの違い
 
 どちらもPub/Subっぽく、どちらもfan-outと条件分岐ができる。
 
@@ -287,7 +303,7 @@ EventBridge
 
 普通のアプリeventなら、どちらでも作れる場面が多い。
 
-## 選び方
+## 8. 選び方
 
 ```text
 誰としてAWSを呼べるか決めたい       STS
@@ -314,7 +330,7 @@ AWSの状態変化を拾いたい             EventBridge
   EventBridge
 ```
 
-## よくある組み合わせ
+## 9. よくある組み合わせ
 
 ```text
 EventBridge -> SQS -> worker
@@ -330,7 +346,7 @@ STSで得た一時credential -> SQS / SNS / EventBridge API
   identityとmessage/eventは別層
 ```
 
-## 注意
+## 10. 注意
 
 - SQS、SNS、EventBridgeは、どれも重複や順序の扱いを設計で確認する必要がある。特にSQSの通常queueはat-least-once前提で、処理を冪等にする。
 - SNSで配ったからといって、受け手が処理完了したわけではない。確実な処理が必要ならSQSやdead-letter queueを考える。

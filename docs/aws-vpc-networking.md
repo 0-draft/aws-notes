@@ -62,6 +62,28 @@ Security Group               誰を通すか
 IAM / mTLS / アプリ認証       呼び出し元が誰か
 ```
 
+### 章立て
+
+```text
+0  全体像と一行
+1  VPCの基本部品
+2  ALBとNLB
+3  ネットワーク同士をつなぐ意味
+4  VPC Peering
+5  Transit Gateway
+6  PrivateLink
+7  Interface EndpointとGateway Endpoint
+8  VPC Lattice
+9  Shared VPC
+10 方式比較
+11 移行ケースでの判断順序
+12 代表構成
+13 障害切り分け
+14 よくある誤解
+15 用語集
+16 公式ドキュメント
+```
+
 ---
 
 ## 1. VPCの基本部品
@@ -1115,11 +1137,11 @@ Interface Endpointはpingに応答しないことがある。疎通確認にはT
 
 ## 14. よくある誤解
 
-### PrivateLinkがないとinternetを通る
+### 14.1 PrivateLinkがないとinternetを通る
 
 違う。PeeringやTGWでもPrivate IPでAWS内部を通る。PrivateLinkとの違いは信頼境界の広さである。
 
-### SGを開ければ届く
+### 14.2 SGを開ければ届く
 
 違う。routeがなければ届かない。
 
@@ -1128,27 +1150,27 @@ Route Table = 道
 Security Group = 許可
 ```
 
-### Public Subnetに置かないと別VPCから届かない
+### 14.3 Public Subnetに置かないと別VPCから届かない
 
 違う。routeが通っていればPrivate Subnetのinternal ALBへ届く。
 
-### Interface Endpointは相手VPCの入口
+### 14.4 Interface Endpointは相手VPCの入口
 
 違う。Interface Endpointは接続元VPCの中にある入口である。相手側の受け口はEndpoint ServiceとNLBである。
 
-### 接続元はNLBのIPを指定する
+### 14.5 接続元はNLBのIPを指定する
 
 違う。接続元は自VPC内のInterface Endpoint DNS名を指定する。NLBのIPは移行先VPC内部のもので、接続元からは見えない。
 
-### Gateway Endpointで自前サービスを公開できる
+### 14.6 Gateway Endpointで自前サービスを公開できる
 
 できない。Gateway EndpointはS3とDynamoDB専用で、自前サービス公開には使えない。
 
-### TGWへattachmentすれば全VPCへ通る
+### 14.7 TGWへattachmentすれば全VPCへ通る
 
 限らない。TGW Route Tableのassociation、propagation、segmentationで到達範囲が決まる。
 
-### SGやPrivateLinkを通れば認証済み
+### 14.8 SGやPrivateLinkを通れば認証済み
 
 違う。到達性とidentityは別である。呼び出し元認証・認可は別に設計する。
 

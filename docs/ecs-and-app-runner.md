@@ -40,6 +40,17 @@ flowchart TB
 
 実線はrequestの流れ、点線はECSが管理する関係である。ECS Service自体は入口ではなく、Task群を維持する管理単位。
 
+### 章立て
+
+```text
+0 全体像と一行
+1 ECSの本質
+2 App Runnerとの違い
+3 移行案件での見方
+4 よくある誤解
+5 公式ドキュメント
+```
+
 ---
 
 ## 1. ECSの本質
@@ -288,19 +299,19 @@ Kubernetesの汎用platformやaddon ecosystemが要る
 
 ## 4. よくある誤解
 
-### ECS Serviceは入口である
+### 4.1 ECS Serviceは入口である
 
 違う。ECS ServiceはTask群を維持する管理単位である。入口はALBやNLBが持つ。
 
-### FargateはECSの別名である
+### 4.2 FargateはECSの別名である
 
 違う。ECSはcontroller、FargateはTaskの置き場所である。ECS on EC2もある。
 
-### App RunnerはECSより新しいから上位互換である
+### 4.3 App RunnerはECSより新しいから上位互換である
 
 違う。App Runnerは抽象度が高く楽だが、networkやALBの制御は弱い。しかも新規顧客向けには閉じている。
 
-### AWS独自のものを使うと設計を説明できない
+### 4.4 AWS独自のものを使うと設計を説明できない
 
 違う。説明すべきなのは製品名ではなく、desired state、入口、identity、network boundary、failure domain、costと可用性の代償である。
 
