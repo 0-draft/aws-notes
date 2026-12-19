@@ -299,6 +299,52 @@ PeeringやTGWはIPの道を通すが、相手VPCのPrivate Hosted Zoneが自動�
 
 PrivateLinkではInterface Endpoint用のDNS名が発行される。条件を満たせばPrivate DNS名を使って、通常のサービス名をInterface Endpointへ解決させることもできる。
 
+VPC間通信では、役割を次の順で分けると混ざりにくい。
+
+```text
+接続元VPC
+  Route 53
+    api.internal.example.com → 10.1.2.3
+        ↓
+  Route Table
+    10.1.0.0/16 → TGW / Peering
+        ↓
+移行先VPCへ到着
+        ↓
+  宛先IP 10.1.2.3 のENI
+        ↓
+  Security Group
+    接続元CIDRから443を許可しているか
+        ↓
+  ALB / ECS Task / EC2
+```
+
+Route 53は住所を教えるだけで、道は作らない。Route Tableは相手VPCへ行く道と返事を返す道を決める。移行先VPCに届いた後、どこへアクセスできるかは、宛先IPとport、そしてその宛先に付いたSGで決まる。
+
+ALB宛てなら、その先はさらに分かれる。
+
+```text
+ALBのSG
+  443を許可
+    ↓
+ALB Listener Rule
+  host / pathで振り分け
+    ↓
+Target Group
+    ↓
+ECS Task
+  Task側SGでもALBからの通信を許可
+```
+
+覚え方は次でよい。
+
+```text
+Route 53    住所
+Route Table 道
+SG          宛先のドア
+ALB         その先の振り分け
+```
+
 ---
 
 ## 2. ALBとNLB

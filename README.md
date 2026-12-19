@@ -18,8 +18,9 @@ flowchart TB
     subgraph Network["ネットワーク: どこから、どこへ届くか"]
         ALB["ALB / NLB<br/>固定の入口"]
         VPC["VPC / Subnet<br/>置き場所とIP範囲"]
+        DNS["Route 53<br/>住所"]
         Route["Route Table<br/>道"]
-        SG["Security Group<br/>許可"]
+        SG["Security Group<br/>宛先のドア"]
         Link["Peering / TGW / PrivateLink<br/>VPC同士の接続"]
     end
 
@@ -50,6 +51,7 @@ flowchart TB
 
     Client --> ALB --> Task
     Link --> ALB
+    DNS --> Route --> SG
     VPC --- Route
     VPC --- SG
     ECS --> Task
@@ -120,6 +122,12 @@ Identity
    - Pub/SubでPublisherとSubscriberが切り離される理由
    - SNSとEventBridgeが重なる範囲と、周辺機能の違い
    - SNS -> SQS、EventBridge -> SQSなどの組み合わせ
+6. [IAM RoleとPolicy](docs/iam-role-and-policy.md)
+   - Roleは一時的に名乗れる身分、Trust Policyは名乗ってよい条件
+   - Identity-based PolicyとResource-based Policyの違い
+   - ECS Task Role、`ecs-tasks.amazonaws.com`、`iam:PassRole`
+   - Confused deputyと`aws:SourceAccount` / `aws:SourceArn`
+   - Workload identityとの差
 
 ### 文書ごとの章立て
 
@@ -130,6 +138,7 @@ Identity
 | AWSコスト | 0. 結論、1〜5. コストの構造 | 6. EC2 / ECS / EKS、9. 見積もり | 7〜8. 単価の目安 |
 | RDS vs DynamoDB | 0. 全体像、3. 設計の順序 | 4. 例で比べる、7. 判断チェックリスト | 8. よくある誤解 |
 | STS / SQS / SNS / EventBridge | 0〜1. 全体像、4. Pub/Sub | 7. SNSとEventBridge、8. 選び方 | 9. 組み合わせ、10. 注意 |
+| IAM RoleとPolicy | 0. 全体像、1. RoleとPolicyの本質 | 4. ECS Task Role、5. PassRole、6. Confused deputy | 8. よくある誤解 |
 
 各文書は、だいたい次の順で読めるようにしている。
 
