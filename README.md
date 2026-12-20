@@ -10,6 +10,8 @@ AWSのネットワーク、コンピュート、データ、メッセージ、Id
 
 ## 1. 図で見る全体像
 
+このREADMEは入口と全体像を示す。個別サービスの設定・制約・判断材料は各文書にまとめている。
+
 AWSの部品は、製品名ではなく「何を担当するか」で箱へ入れると混ざりにくい。
 
 ```mermaid
@@ -168,6 +170,33 @@ Identity
 | Queue、Pub/Sub、Event routingのどれか | [STS / SQS / SNS / EventBridge](docs/sts-sqs-sns-eventbridge.md) 4章、7〜8章 |
 | 誰がRoleを名乗れて、何ができるか | [IAM RoleとPolicy](docs/iam-role-and-policy.md) 1〜6章 |
 | なぜ高いのか、見積もりをどう出すか | [AWSコスト](docs/aws-cost-model.md) 1〜6章、9章 |
+
+### 要件から引く早見表
+
+| やりたいこと / 症状 | まず見る | 先に確認する条件 |
+|---|---|---|
+| 2つのVPC間で複数サービスへ接続したい | [VPCネットワーク](docs/aws-vpc-networking.md#4-vpc-peering)、[TGW](docs/aws-vpc-networking.md#5-transit-gateway) | CIDR重複、往復route、既存の中央ネットワーク |
+| VPC全体を見せず、特定サービスだけ公開したい | [PrivateLink](docs/aws-vpc-networking.md#6-privatelink) | NLB、Endpoint Service許可、接続受け入れ、consumer側Endpoint |
+| オンプレミスからAWSのPrivate IPへ接続したい | [Direct Connect / VPN](docs/aws-vpc-networking.md#10-direct-connectとオンプレミス接続) | BGP経路、冗長性、DNS、復路 |
+| オンプレミスからS3へPrivate接続したい | [S3 Interface Endpoint](docs/aws-vpc-networking.md#102-オンプレミスからs3へ上げる例) | DNSがEndpoint IPを返すこと、Endpoint policy、IAM/S3 policy |
+| 名前解決はできるがTCP接続できない | [症状別切り分け](docs/aws-vpc-networking.md#141-症状から始める) | route、SG/NACL、LB listener、target health、戻り経路 |
+| Taskが起動するが外部サービスへ出られない | [ECSとApp Runner](docs/ecs-and-app-runner.md#13-fargateのネットワーク到達性) | NATまたは必要なVPC Endpoint、DNS、Task SG、IAM |
+| DBの問い合わせ方が先に決まっている | [RDS vs DynamoDB](docs/rds-vs-dynamodb.md#7-判断チェックリスト) | access pattern、整合性、transaction、運用担当 |
+| 1つの出来事を複数consumerへ届けたい | [SNSとEventBridge](docs/sts-sqs-sns-eventbridge.md#7-snsとeventbridgeの違い) | fanout中心か、event routing中心か、retry/DLQ |
+| 想定より請求が増えた | [AWSコスト](docs/aws-cost-model.md#9-見積もりの出し方) | 稼働時間、AZ数、NAT/Endpoint、データ転送、保持期間 |
+
+### 代表構成の作業チェック
+
+これは設定値の代わりではなく、レビュー時に抜けを探すチェックリストである。実際のCIDR、ポート、AZ数、承認者は環境ごとに決める。
+
+| 方式 | 作る / 設定する | 疎通前に確かめる | 運用で残すもの |
+|---|---|---|---|
+| Peering | accepter承認、両側route、SG/NACL | CIDR非重複、両方向route、DNS要件 | route追加の所有者、接続数増加時の移行条件 |
+| TGW | attachment、TGW route table association/propagation、VPC route | attachment状態、両側TGW route、VPC subnet route | 中央route変更手順、分離境界、障害責任者 |
+| PrivateLink | provider NLB/Endpoint Service、許可principal、consumer Interface Endpoint | acceptance、endpoint DNS、両側SG、target health | consumer追加・削除、承認、容量と料金 |
+| Direct Connect | 接続/VIF、BGP、VGWまたはDXGW/TGW経路 | 双方向prefix、DNS、冗長経路の実切替 | 回線/BGP監視、定期failover試験、障害時のVPN等 |
+
+各方式の具体的な順序と切り分けは[VPCネットワーク文書](docs/aws-vpc-networking.md)を参照。
 
 ## 3. 判断の骨格
 
