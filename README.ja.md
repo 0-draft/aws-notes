@@ -6,7 +6,7 @@ AWSのネットワーク、コンピュート、データ、メッセージ、Id
 
 サイトの入口は `index.html`、共通レイアウトは `_layouts/`、CSSとJavaScriptは `assets/` に置く。詳細ノートは `docs/` のMarkdownで管理する。GitHub Pagesの公開先はインターネットから閲覧できる。
 
-## 0. 最初に思い出す一行
+## 0. 概要
 
 > **TGWは道、PrivateLinkは窓口。  
 > Interface Endpointは自VPC内の入口、NLBは相手側の受付。  
@@ -16,7 +16,7 @@ AWSのネットワーク、コンピュート、データ、メッセージ、Id
 
 このREADMEは入口と全体像を示す。個別サービスの設定・制約・判断材料は各文書にまとめている。
 
-まず、AWSの部品が何をするものかを大まかにつかむ。
+AWSのサービスを、主な機能ごとに整理する。
 
 ![AWS構成の全体図](docs/assets/ja/architecture-overview.svg)
 
@@ -84,37 +84,37 @@ Identity
 
 ### 文書ごとの章立て
 
-| 文書 | 最初に見る章 | 判断に使う章 | 困ったときに見る章 |
+| 文書 | 概要 | 選定時に参照する章 | 運用時に参照する章 |
 |---|---|---|---|
-| VPCネットワーク | 0. 全体像、1. 基本部品、10. Direct Connect | 11. 方式比較、12. 判断順序、13. 代表構成 | 14. 障害切り分け、15. よくある誤解 |
-| ECSとApp Runner | 0. 全体像、1. ECSの本質 | 2. App Runnerとの違い、3. 移行案件での見方 | 4. よくある誤解 |
-| RDS vs DynamoDB | 0. 全体像、3. 設計の順序 | 4. 例で比べる、7. 判断チェックリスト | 8. よくある誤解 |
+| VPCネットワーク | 0. 概要、1. 基本部品、10. Direct Connect | 11. 方式比較、12. 判断順序、13. 代表構成 | 14. 障害切り分け、15. よくある誤解 |
+| ECSとApp Runner | 0. 概要、1. ECSの本質 | 2. App Runnerとの違い、3. 移行案件での見方 | 4. よくある誤解 |
+| RDS vs DynamoDB | 0. 概要、3. 設計の順序 | 4. アクセスパターン別の比較、7. 判断チェックリスト | 8. よくある誤解 |
 | STS / SQS / SNS / EventBridge | 0〜1. 全体像、4. Pub/Sub | 7. SNSとEventBridge、8. 選び方 | 9. 組み合わせ、10. 注意 |
-| IAM RoleとPolicy | 0. 全体像、1. RoleとPolicyの本質 | 4. ECS Task Role、5. PassRole、6. Confused deputy | 8. よくある誤解 |
+| IAM RoleとPolicy | 0. 概要、1. RoleとPolicyの本質 | 4. ECS Task Role、5. PassRole、6. Confused deputy、8. 確認項目 | 9. よくある誤解 |
 | AWSコスト | 0. 結論、1〜5. コストの構造 | 6. EC2 / ECS / EKS、9. 見積もり | 7〜8. 単価の目安 |
 
 各文書は、次の順に構成している。
 
 ```text
-0章  一行と全体図
+0章  概要と全体図
 前半 部品の本質
 中盤 方式比較と判断
 後半 例、誤解、障害切り分け、公式ドキュメント
 ```
 
-### 困ったときの入口
+### 要件・症状別の参照先
 
 | 知りたいこと | 見る文書 |
 |---|---|
-| 別VPC・別アカウントからどう届くか | [VPCネットワーク](docs/ja/aws-vpc-networking.md) 3〜9章 |
+| 別VPC・別アカウントとの接続方式 | [VPCネットワーク](docs/ja/aws-vpc-networking.md) 3〜9章 |
 | オンプレミスからPrivate IPでAWSへ届くか | [VPCネットワーク](docs/ja/aws-vpc-networking.md) 10章 |
 | S3へPrivateに接続するか | [VPCネットワーク](docs/ja/aws-vpc-networking.md) 7章、10章 |
 | SGを開けたのに届かない | [VPCネットワーク](docs/ja/aws-vpc-networking.md) 1章、14章 |
-| ECS Taskを何個、どう維持するか | [ECSとApp Runner](docs/ja/ecs-and-app-runner.md) 1章 |
+| ECS Taskの必要数と維持方法 | [ECSとApp Runner](docs/ja/ecs-and-app-runner.md) 1章 |
 | RDSとDynamoDBのどちらか | [RDS vs DynamoDB](docs/ja/rds-vs-dynamodb.md) 3〜4章、7章 |
 | Queue、Pub/Sub、Event routingのどれか | [STS / SQS / SNS / EventBridge](docs/ja/sts-sqs-sns-eventbridge.md) 4章、7〜8章 |
-| 誰がRoleを名乗れて、何ができるか | [IAM RoleとPolicy](docs/ja/iam-role-and-policy.md) 1〜6章 |
-| なぜ高いのか、見積もりをどう出すか | [AWSコスト](docs/ja/aws-cost-model.md) 1〜6章、9章 |
+| Roleの引き受け条件と許可範囲 | [IAM RoleとPolicy](docs/ja/iam-role-and-policy.md) 1〜6章 |
+| コスト増加の要因と見積もり方法 | [AWSコスト](docs/ja/aws-cost-model.md) 1〜6章、9章 |
 
 ### 要件から引く早見表
 
@@ -143,7 +143,7 @@ Identity
 
 各方式の具体的な順序と切り分けは[VPCネットワーク文書](docs/ja/aws-vpc-networking.md)を参照。
 
-## 3. 判断の骨格
+## 3. 接続方式の選び方
 
 ```text
 ネットワーク同士をつなぐ
@@ -180,7 +180,7 @@ AWSサービスへPrivateに届く
 
 ## 図の作り方
 
-構成図にはAWS公式の[Architecture Icons](https://aws.amazon.com/architecture/icons/)を使う。アイコンの色は変更せず、図の中で実際に使うサービスだけを載せる。通信の経路は実線、制御や設定の関係は破線で示す。VPCやサービスの境界を囲み、図ごとに扱う範囲を絞る。図の説明文には、画像だけでは伝わらない要点を書く。アイコンの入手元とパッケージの版は[記録](docs/assets/aws-icons/README.md)にまとめている。
+構成図にはAWS公式の[Architecture Icons](https://aws.amazon.com/architecture/icons/)を使い、アイコンの色は変更しない。通信経路は実線、制御や設定の関係は破線で示す。図の範囲を絞り、VPCやサービスの境界を明記する。図だけでは伝わらない説明は本文やキャプションに記載する。SVGを編集元として管理し、公式アイコンはSVG内に埋め込んで単体表示でも読み込めるようにする。図の一覧とルールは[案内](docs/assets/README.md)、アイコンの入手元と版は[記録](docs/assets/aws-icons/README.md)を参照。
 
 ## リポジトリ構成
 
@@ -191,7 +191,7 @@ AWSサービスへPrivateに届く
 ├── assets/             CSS、JavaScript、favicon
 ├── docs/               英語版Markdown
 │   ├── ja/             日本語版Markdown
-│   └── assets/         AWSアイコンと日英の構成図
+│   └── assets/         AWSアイコン、日英の構成図、図の編集ルール
 ├── index.html          英語トップページ
 ├── ja/index.html       日本語トップページ
 ├── README.md           英語版リポジトリ案内

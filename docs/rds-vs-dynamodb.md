@@ -30,7 +30,7 @@ This is more than SQL versus NoSQL. Both systems follow indexes and keys. The di
 | Main billing shape | Instance time plus storage | Requests or capacity plus storage and indexes |
 | Strong fit | Evolving queries and relationships | Known key-based requests at high scale |
 
-<figure><img src="{{ '/docs/assets/data-choice.svg' | relative_url }}" alt="RDS and DynamoDB access patterns"><figcaption>RDS lets the database choose a SQL plan; DynamoDB keys encode the planned access pattern.</figcaption></figure>
+<figure tabindex="0"><img src="{{ '/docs/assets/data-choice.svg' | relative_url }}" alt="RDS and DynamoDB access patterns"><figcaption>RDS lets the database choose a SQL plan; DynamoDB keys encode the planned access pattern.</figcaption></figure>
 
 ## 0.1 How Redis differs
 

@@ -12,7 +12,7 @@ en_url: /docs/aws-vpc-networking.html
 
 この文書では、接続要件から方式を選び、構成を組み、届かないときにどこから調べるかを扱う。設定を進める前に[判断順序](#12-移行ケースでの判断順序)、作業中は[代表構成](#13-代表構成)と[障害切り分け](#14-障害切り分け)を見る。
 
-## 0. 一行で思い出す
+## 0. 概要
 
 > **TGWは道、PrivateLinkは窓口。  
 > Interface Endpointは自VPC内の入口、NLBは相手側の受付。**
@@ -41,7 +41,7 @@ en_url: /docs/aws-vpc-networking.html
 
 ### 図で見る全体像
 
-<figure><img src="{{ '/docs/assets/ja/vpc-networking.svg' | relative_url }}" alt="AWSネットワークの接続方式"><figcaption>ルーティング接続とサービス単位の接続。</figcaption></figure>
+<figure tabindex="0"><img src="{{ '/docs/assets/ja/vpc-networking.svg' | relative_url }}" alt="AWSネットワークの接続方式"><figcaption>ルーティング接続とサービス単位の接続。</figcaption></figure>
 
 この図で分けるべきなのは、接続方式と入口と許可である。
 
@@ -338,7 +338,7 @@ ECS Task
   Task側SGでもALBからの通信を許可
 ```
 
-覚え方は次でよい。
+要点は次のとおり。
 
 ```text
 Route 53    住所
@@ -462,7 +462,7 @@ AWSマネージドサービスへPrivateLink接続する場合は、自分でNLB
 
 ---
 
-## 3. ネットワーク同士をつなぐとは何がよいのか
+## 3. ネットワーク接続で実現できること
 
 ネットワーク接続は、相手VPCへPrivate IPで到達できる道を通す方式である。
 
@@ -894,7 +894,7 @@ Gateway EndpointはAmazon S3とAmazon DynamoDB専用である。
 
 S3とDynamoDBはGateway EndpointとInterface Endpointの両方をサポートする。同一VPC内から使うだけなら、通常は無料のGateway Endpointが素直である。オンプレミスや別VPC、別リージョンからPrivate IPで到達したい場合はInterface Endpointを検討する。
 
-覚え方:
+要点:
 
 ```text
 Interface Endpoint = IPを持つ入口
@@ -1014,7 +1014,7 @@ Gateway Endpointはオンプレミスからは使えない。Gateway Endpointは
 
 アプリが「Direct Connectを使え」と指定するわけではない。宛先IPを見て、オンプレミス側ルータが出口を選ぶ。
 
-<figure><img src="{{ '/docs/assets/dx-packet-journey.svg' | relative_url }}" alt="Direct Connectを通るパケットの経路"><figcaption>Direct Connectで運ばれるパケットの流れ。</figcaption></figure>
+<figure tabindex="0"><img src="{{ '/docs/assets/ja/dx-packet-journey.svg' | relative_url }}" alt="Direct Connectを通るパケットの経路"><figcaption>Direct Connectで運ばれるパケットの流れ。</figcaption></figure>
 
 論理的には、次の順で宛先と出口が決まる。
 
@@ -1054,7 +1054,7 @@ AWS Direct Connect拠点
 
 VLAN IDは、そのフレームに付ける番号である。同じ物理回線の中で、どの論理接続の通信かを区別するために使う。
 
-覚え方は次でよい。
+要点は次のとおり。
 
 ```text
 DNSは住所を教える。
@@ -1099,7 +1099,7 @@ DNS設定がないと、S3の名前がインターネット側のアドレスへ
 
 ルータ間が回線である。回線を流れるのは、L3のIPパケットを包んだL2フレームを、L1信号にしたものである。
 
-<figure><img src="{{ '/docs/assets/dx-layers.svg' | relative_url }}" alt="Direct Connectでのレイヤーごとのカプセル化"><figcaption>レイヤーごとのカプセル化と転送。</figcaption></figure>
+<figure tabindex="0"><img src="{{ '/docs/assets/ja/dx-layers.svg' | relative_url }}" alt="Direct Connectでのレイヤーごとのカプセル化"><figcaption>レイヤーごとのカプセル化と転送。</figcaption></figure>
 
 ```text
 アプリのデータ

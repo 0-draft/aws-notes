@@ -16,7 +16,7 @@ Use routing when workloads need general IP reachability, PrivateLink when a cons
 
 > **Transit Gateway is a road; PrivateLink is a service entrance. An interface endpoint is in the consumer VPC; the provider NLB is on the service side. Direct Connect is the physical path between routers.**
 
-<figure><img src="{{ '/docs/assets/vpc-networking.svg' | relative_url }}" alt="AWS network connectivity patterns"><figcaption>Transit Gateway provides routed connectivity; PrivateLink exposes a specific service.</figcaption></figure>
+<figure tabindex="0"><img src="{{ '/docs/assets/vpc-networking.svg' | relative_url }}" alt="AWS network connectivity patterns"><figcaption>Transit Gateway provides routed connectivity; PrivateLink exposes a specific service.</figcaption></figure>
 
 ### Contents
 
@@ -338,6 +338,8 @@ An S3 gateway endpoint is not a remote on-premises endpoint: it affects VPC rout
 
 The application does not select Direct Connect. It sends to a destination address; the on-premises router chooses an egress path based on its route table.
 
+<figure tabindex="0"><img src="{{ '/docs/assets/dx-packet-journey.svg' | relative_url }}" alt="Direct Connect route from on premises to an S3 interface endpoint"><figcaption>DNS and route tables select the destination; routers forward frames over the circuit.</figcaption></figure>
+
 For example, DNS might resolve `s3.ap-northeast-1.amazonaws.com` to `10.0.1.50`, and the router may have:
 
 ```text
@@ -351,6 +353,8 @@ The route for `10.0.1.50` selects the Direct Connect port. VLAN IDs identify log
 ### 10.4 Packet layers
 
 The circuit does not carry an unwrapped IP packet in isolation. IP packets are carried inside link-layer frames, which are represented as physical signals over the circuit.
+
+<figure tabindex="0"><img src="{{ '/docs/assets/dx-layers.svg' | relative_url }}" alt="Packet layers from an on-premises server to a VPC endpoint over Direct Connect"><figcaption>The destination IP usually stays fixed while Ethernet frames change at each routed hop.</figcaption></figure>
 
 | Layer | Unit | Role |
 | --- | --- | --- |

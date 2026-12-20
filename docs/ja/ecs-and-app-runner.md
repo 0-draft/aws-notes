@@ -12,7 +12,7 @@ en_url: /docs/ecs-and-app-runner.html
 
 この文書では、ECSでTaskを維持する仕組みと、App Runner / ECS Express Modeとの運用境界を整理する。
 
-## 0. 一行で思い出す
+## 0. 概要
 
 > **ECSは、containerのdesired stateを維持するcontroller。  
 > App Runnerは、入口、TLS、autoscaling、deployまで全部包んだもの。**
@@ -30,7 +30,7 @@ EKS              建物の運用基盤ごと借りる
 
 ### 図で見る全体像
 
-<figure><img src="{{ '/docs/assets/ja/ecs-service.svg' | relative_url }}" alt="ECSのリクエスト経路とServiceの管理範囲"><figcaption>実線はリクエストの経路。ECS Serviceは指定数のTaskを維持する。</figcaption></figure>
+<figure tabindex="0"><img src="{{ '/docs/assets/ja/ecs-service.svg' | relative_url }}" alt="ECSのリクエスト経路とServiceの管理範囲"><figcaption>実線はリクエストの経路。ECS Serviceは指定数のTaskを維持する。</figcaption></figure>
 
 実線はrequestの流れ、点線はECSが管理する関係である。ECS Service自体は入口ではなく、Task群を維持する管理単位。
 
@@ -83,7 +83,7 @@ ECS Service
   Taskが3個ある状態を維持する
 ```
 
-Kubernetesとの対応はだいたい次になる。
+主な対応関係は次のとおり。
 
 ```text
 ECS Task        ≒ Kubernetes Pod
@@ -289,7 +289,7 @@ identity境界
 
 App Runnerではこの境界の一部が隠れる。速く出すにはよいが、移行設計として説明し、チームで合意し、後から障害切り分けするにはECSの方が素直な場合が多い。
 
-判断は次でよい。
+選択基準は次のとおり。
 
 ```text
 小さいHTTP APIを最速で出す

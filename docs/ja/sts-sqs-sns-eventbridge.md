@@ -12,7 +12,7 @@ en_url: /docs/sts-sqs-sns-eventbridge.html
 
 名前が似ていて混ざりやすい4つを、役割で切り分けるためのメモ。
 
-## 0. 一行で思い出す
+## 0. 概要
 
 > **STSは鍵、SQSは列、SNSは拡声器、EventBridgeは振り分け係。**
 
@@ -41,7 +41,7 @@ STSだけidentity側で、残り3つはmessage/event側。
 
 ### 図で見る全体像
 
-<figure><img src="{{ '/docs/assets/ja/event-delivery.svg' | relative_url }}" alt="イベントの配送方式とSTSの役割"><figcaption>イベント配送と認証情報の発行は別の流れ。</figcaption></figure>
+<figure tabindex="0"><img src="{{ '/docs/assets/ja/event-delivery.svg' | relative_url }}" alt="イベントの配送方式とSTSの役割"><figcaption>イベント配送と認証情報の発行は別の流れ。</figcaption></figure>
 
 SNSとEventBridgeはどちらも複数へ配れて、どちらも条件で絞れる。違いは、SNSがtopic中心の配布、EventBridgeがevent内容とrule中心のroutingという重心にある。
 
@@ -324,3 +324,11 @@ STSで得た一時credential -> SQS / SNS / EventBridge API
 - SNSで配ったからといって、受け手が処理完了したわけではない。確実な処理が必要ならSQSやdead-letter queueを考える。
 - EventBridgeのruleは便利だが、条件が増えると「どのeventがどこへ行くか」が見えにくくなる。ruleの命名とevent schemaを雑にしない。
 - STSはmessageを運ぶ部品ではない。SQSやSNSを呼ぶ権限を得るためのidentity側の部品。
+
+## 11. 公式ドキュメント
+
+- [STS AssumeRole](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)
+- [SQS FIFOの重複排除とexactly-once処理](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-exactly-once-processing.html)
+- [Amazon SQS visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html)
+- [Amazon SNS message filtering](https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html)
+- [Amazon EventBridge rules](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rules.html)

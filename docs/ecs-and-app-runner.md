@@ -23,7 +23,7 @@ ECS Fargate      Choose the layout and equipment; AWS manages the servers.
 EKS              Operate a general-purpose building platform as well.
 ```
 
-<figure><img src="{{ '/docs/assets/ecs-service.svg' | relative_url }}" alt="ECS request path and service control"><figcaption>Solid arrows show requests; the ECS service maintains the task group.</figcaption></figure>
+<figure tabindex="0"><img src="{{ '/docs/assets/ecs-service.svg' | relative_url }}" alt="ECS request path and service control"><figcaption>Solid arrows show requests; the ECS service maintains the task group.</figcaption></figure>
 
 The ECS service is not the request entry point. It is the management unit that keeps a set of tasks in the desired state.
 

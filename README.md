@@ -97,7 +97,7 @@ This is a review checklist, not a substitute for environment-specific CIDRs, por
 
 ## Diagram standards
 
-The diagrams use current [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) for actual AWS services, without recoloring the official service artwork. Each diagram limits itself to a small number of related flows, labels the VPC or service boundary, and uses solid arrows for traffic and dashed lines for control relationships. Alt text summarizes the diagram for readers who cannot see it. The icon source and release are recorded in [`docs/assets/aws-icons/README.md`](docs/assets/aws-icons/README.md).
+The diagrams use current [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) for actual AWS services, without recoloring the official service artwork. Each diagram limits itself to a small number of related flows, labels the VPC or service boundary, and uses solid arrows for traffic and dashed lines for control relationships. Alt text summarizes the diagram for readers who cannot see it. SVG files are the editable vector sources; AWS icons are embedded so a diagram also works when opened directly. See the [diagram catalog and conventions](docs/assets/README.md) and the [icon package record](docs/assets/aws-icons/README.md).
 
 ## Repository structure
 

@@ -12,7 +12,7 @@ en_url: /docs/rds-vs-dynamodb.html
 
 この文書では、データモデル、問い合わせ方、整合性、運用負荷を要件に照らし、RDSとDynamoDBのどちらを選ぶか判断する。
 
-## 0. 一行で思い出す
+## 0. 概要
 
 > **RDSは「関係を後からSQLで聞けるDB」。  
 > DynamoDBは「聞き方を先に決めて、keyで高速に引くDB」。**
@@ -38,7 +38,7 @@ DynamoDB
 
 「聞き方を先に決める」とは、画面やAPIがDBへ何を聞くかを先に列挙し、その質問専用のkey、つまり**棚の並び方を先に決める**という意味である。
 
-注文書で考えると分かりやすい。RDSは注文書を1か所に置き、後から `status` などの索引を足して聞き方を増やしやすい。DynamoDBで「userごとの棚」に並べた場合、「userの注文一覧」は速いが、「未発送の注文全部」はその棚では一気に取れない。Scanするか、`status` 用の別の棚であるGSIを用意する必要がある。
+注文データを例にすると違いが分かる。RDSは注文を1つのテーブルに保存し、`status` などの索引を追加して検索方法を増やせる。DynamoDBでuserごとにデータを並べると、userの注文一覧は取得しやすい一方、未発送の注文を全userから検索する要件には対応しない。Scanを実行するか、`status` 用のGSIを設計する必要がある。
 
 | 観点 | RDS | DynamoDB |
 |---|---|---|
@@ -54,13 +54,13 @@ DynamoDB
 
 ### 図で見る全体像
 
-<figure><img src="{{ '/docs/assets/ja/data-choice.svg' | relative_url }}" alt="RDSとDynamoDBのデータ検索方法"><figcaption>RDSはSQLで検索し、DynamoDBは検索要件に合わせてキーを設計する。</figcaption></figure>
+<figure tabindex="0"><img src="{{ '/docs/assets/ja/data-choice.svg' | relative_url }}" alt="RDSとDynamoDBのデータ検索方法"><figcaption>RDSはSQLで検索し、DynamoDBは検索要件に合わせてキーを設計する。</figcaption></figure>
 
 RDSは「データを正しく置いて、聞き方は後から考える」。DynamoDBは「聞き方を先に決めて、その質問に合う棚へ置く」。
 
 ### 0.1 Redisとの違い
 
-DynamoDBはkeyで引く点ではRedisっぽいが、役割は違う。
+DynamoDBはkeyでデータを取得する点でRedisと共通するが、用途とデータモデルは異なる。
 
 ```text
 Redis
@@ -96,7 +96,7 @@ sessionも、Redisなら高速だが消えたら再ログインで済む場合�
 1 RDSとは何か
 2 DynamoDBとは何か
 3 設計の順序が逆
-4 例で比べる
+4 アクセスパターン別の比較
 5 コストの出方
 6 運用で見るもの
 7 判断チェックリスト
@@ -294,7 +294,7 @@ SK begins_with ORDER#
 全userの中で、totalが5000以上の注文を新しい順に100件
 ```
 
-これを効率よくやるには、最初からそのaccess pattern用のindexを設計しておく必要がある。後からSQLでjoinして何とかするDBではない。
+効率よく取得するには、access patternに合わせてindexを事前に設計する。後からSQLのjoinで補うデータモデルではない。
 
 ### 2.2 QueryとScan
 
@@ -478,7 +478,7 @@ DynamoDBは「聞き方を先に決めて、それに合う形で置く」。
 
 ---
 
-## 4. 例で比べる
+## 4. アクセスパターン別の比較
 
 ### 4.1 注文管理
 
@@ -523,7 +523,7 @@ SK = 2026-12-19T16:00:00Z#event-id
 TTL = 90日後
 ```
 
-横断検索までDynamoDBのScanでやろうとすると苦しくなる。
+横断検索にDynamoDBのScanを使うと、性能と費用の制御が難しくなる。
 
 ### 4.4 認証・認可の状態管理
 

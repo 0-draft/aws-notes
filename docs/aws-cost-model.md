@@ -14,7 +14,7 @@ This note breaks AWS cost into capacity, availability, data movement, operations
 
 Prices vary by Region, date, contract, and discount. The figures below are approximate Tokyo Region list prices as of the review date. Recheck the official pricing pages before using them in an estimate.
 
-<figure><img src="{{ '/docs/assets/cost-structure.svg' | relative_url }}" alt="AWS cost structure"><figcaption>Service boundaries and request flow.</figcaption></figure>
+<figure tabindex="0"><img src="{{ '/docs/assets/cost-structure.svg' | relative_url }}" alt="AWS cost structure"><figcaption>Capacity, availability, data movement, operations, and commitments shape the bill.</figcaption></figure>
 
 ## 0. Summary
 

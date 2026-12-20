@@ -14,7 +14,7 @@ This note separates temporary credentials, queued work, notification fan-out, an
 
 SNS is centered on distributing a publication and can filter subscriptions. EventBridge is centered on matching event content to rules and can also fan out. “Distribute” and “route” are different emphases, not mutually exclusive capabilities.
 
-<figure><img src="{{ '/docs/assets/event-delivery.svg' | relative_url }}" alt="Event delivery and identity services"><figcaption>Delivery and identity belong to separate layers.</figcaption></figure>
+<figure tabindex="0"><img src="{{ '/docs/assets/event-delivery.svg' | relative_url }}" alt="Event delivery and identity services"><figcaption>Delivery and identity belong to separate layers.</figcaption></figure>
 
 ## Contents
 

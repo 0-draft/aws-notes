@@ -28,7 +28,7 @@ EC2、ECS、EKSの単価が近く見えるのは、実質的に同じ計算容�
 
 ### 図で見る全体像
 
-<figure><img src="{{ '/docs/assets/ja/cost-structure.svg' | relative_url }}" alt="AWSのコスト構造"><figcaption>コストを決める5つの構造要因。</figcaption></figure>
+<figure tabindex="0"><img src="{{ '/docs/assets/ja/cost-structure.svg' | relative_url }}" alt="AWSのコスト構造"><figcaption>コストを決める5つの構造要因。</figcaption></figure>
 
 見積もりで先に見るのは、単価の細部よりこの5つの掛け算である。特に、使っていない容量と冗長化の倍率は、単価10%の差より大きく効く。
 
@@ -434,3 +434,10 @@ Savings Plans、社内割引、Spot削減は、条件が確定する前に見積
 ```
 
 安く見せて承認を取り、後で超過すると、その超過は見積もり者の責任になる。最初から範囲と前提で出す方が強い。
+
+## 公式料金資料
+
+- [AWS Pricing Calculator](https://calculator.aws/)
+- [Amazon EKSの料金](https://aws.amazon.com/eks/pricing/)
+- [AWS data transfer pricing](https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer)
+- [AWS Savings Plans](https://aws.amazon.com/savingsplans/)

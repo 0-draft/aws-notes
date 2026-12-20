@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
-  <title id="title">Direct Connectに送る、の正体</title>
-  <desc id="desc">DNSが宛先Private IPを教え、オンプレミスのルータが経路表を見てDirect Connect用ポートを選び、物理回線を通ってVPC内のInterface Endpointへ届く流れ。</desc>
+  <title id="title">On-premises to S3 through Direct Connect</title>
+  <desc id="desc">DNS returns a private destination IP. The on-premises router selects its Direct Connect port from the route table, and traffic reaches a VPC interface endpoint over the physical circuit.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#34495e"/>
@@ -24,71 +24,71 @@
   </defs>
 
   <rect class="bg" width="1600" height="900"/>
-  <text class="title" x="60" y="72">Direct Connectに送る、の正体</text>
-  <text class="subtitle" x="60" y="118">アプリはDXを指定しない。宛先IPを見て、ルータがDX用ポートを選ぶ。</text>
+  <text class="title" x="60" y="72">On-premises to S3 through Direct Connect</text>
+  <text class="subtitle" x="60" y="118">The application does not select Direct Connect. The router selects an egress path from its route table for the destination IP.</text>
 
-  <text class="section-logical" x="60" y="168">論理：宛先を決める</text>
+  <text class="section-logical" x="60" y="168">Logical: select a destination</text>
 
   <rect class="box-logical" x="60" y="190" width="330" height="130" rx="16"/>
-  <text class="box-title" x="225" y="238">オンプレのアプリ</text>
+  <text class="box-title" x="225" y="238">On-prem application</text>
   <text class="box-text" x="225" y="278">s3...amazonaws.com</text>
-  <text class="box-text" x="225" y="310">へ送りたい</text>
+  <text class="box-text" x="225" y="310">Send request to</text>
 
   <path class="arrow" d="M 398 255 L 442 255"/>
 
   <rect class="box-logical" x="450" y="190" width="330" height="130" rx="16"/>
   <text class="box-title" x="615" y="238">DNS</text>
-  <text class="box-text" x="615" y="278">名前 → 10.0.1.50</text>
-  <text class="box-text" x="615" y="310">(VPC内のPrivate IP)</text>
+  <text class="box-text" x="615" y="278">Name → 10.0.1.50</text>
+  <text class="box-text" x="615" y="310">(private IP in VPC)</text>
 
   <path class="arrow" d="M 788 255 L 832 255"/>
 
   <rect class="box-logical" x="840" y="190" width="330" height="130" rx="16"/>
-  <text class="box-title" x="1005" y="238">ルータの経路表</text>
+  <text class="box-title" x="1005" y="238">Router route table</text>
   <text class="box-text" x="1005" y="278">10.0.0.0/16</text>
-  <text class="box-text" x="1005" y="310">→ DX用ポート</text>
+  <text class="box-text" x="1005" y="310">→ DX port</text>
 
   <path class="arrow" d="M 1178 255 L 1222 255"/>
 
   <rect class="box-logical" x="1230" y="190" width="310" height="130" rx="16"/>
-  <text class="box-title" x="1385" y="238">判定</text>
-  <text class="box-text" x="1385" y="278">宛先がVPCの</text>
-  <text class="box-text" x="1385" y="310">CIDRに入る</text>
+  <text class="box-title" x="1385" y="238">Route lookup</text>
+  <text class="box-text" x="1385" y="278">Destination is in the VPC</text>
+  <text class="box-text" x="1385" y="310">CIDR range</text>
 
   <path class="arrow" d="M 1385 328 L 1385 427"/>
 
-  <text class="section-physical" x="60" y="408">物理：実際に運ぶ</text>
+  <text class="section-physical" x="60" y="408">Physical: carry traffic</text>
 
   <rect class="box-physical" x="1230" y="435" width="310" height="140" rx="16"/>
-  <text class="box-title" x="1385" y="483">ルータ</text>
-  <text class="box-text" x="1385" y="523">DX用ポートから</text>
-  <text class="box-text" x="1385" y="555">フレームを出す</text>
+  <text class="box-title" x="1385" y="483">Router</text>
+  <text class="box-text" x="1385" y="523">From the DX port</text>
+  <text class="box-text" x="1385" y="555">Transmit Ethernet frames</text>
 
   <path class="arrow" d="M 1222 505 L 1178 505"/>
 
   <rect class="box-physical" x="840" y="435" width="330" height="140" rx="16"/>
-  <text class="box-title" x="1005" y="483">回線事業者</text>
-  <text class="box-text" x="1005" y="523">光ファイバー等の</text>
-  <text class="box-text" x="1005" y="555">専用回線で運ぶ</text>
+  <text class="box-title" x="1005" y="483">Carrier</text>
+  <text class="box-text" x="1005" y="523">Fiber or other</text>
+  <text class="box-text" x="1005" y="555">dedicated circuit</text>
 
   <path class="arrow" d="M 832 505 L 788 505"/>
 
   <rect class="box-physical" x="450" y="435" width="330" height="140" rx="16"/>
-  <text class="box-title" x="615" y="483">DX拠点 → VIF</text>
-  <text class="box-text" x="615" y="523">AWS側の接続口</text>
-  <text class="box-text" x="615" y="555">BGPで経路を交換</text>
+  <text class="box-title" x="615" y="483">DX location → VIF</text>
+  <text class="box-text" x="615" y="523">AWS connection edge</text>
+  <text class="box-text" x="615" y="555">Exchange routes with BGP</text>
 
   <path class="arrow" d="M 442 505 L 398 505"/>
 
   <rect class="box-physical" x="60" y="435" width="330" height="140" rx="16"/>
   <text class="box-title" x="225" y="483">TGW → VPC</text>
-  <text class="box-text" x="225" y="523">Interface Endpoint</text>
+  <text class="box-text" x="225" y="523">Interface endpoint</text>
   <text class="box-text" x="225" y="555">10.0.1.50 → S3</text>
 
   <rect class="remember" x="60" y="635" width="1480" height="150" rx="16"/>
-  <text class="remember-title" x="95" y="685">覚え方</text>
-  <text class="remember-text" x="95" y="730">DNSは住所を教える。　ルータは出口ポートを選ぶ。　DXはそのポートの先の物理回線。</text>
-  <text class="remember-text" x="95" y="770">だから「DXに送る」＝ ルータがDX用ポートから信号として出すこと。</text>
+  <text class="remember-title" x="95" y="685">Route selection</text>
+  <text class="remember-text" x="95" y="730">DNS returns the destination IP. The router selects the egress path from its route table.</text>
+  <text class="remember-text" x="95" y="770">Direct Connect carries Ethernet frames from the selected router port to AWS.</text>
 
-  <text class="footer" x="60" y="845">VIF = 専用線の中の論理的な接続口　／　BGP = 「このCIDRはこっち」と経路を教え合う仕組み</text>
+  <text class="footer" x="60" y="845">VIF = logical interface on a Direct Connect circuit  /  BGP = protocol for exchanging routes between peers</text>
 </svg>

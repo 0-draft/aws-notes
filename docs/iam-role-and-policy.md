@@ -18,7 +18,7 @@ iam:PassRole        May this principal pass the role to an AWS service?
 Permissions policy  What may the assumed role do?
 ```
 
-<figure><img src="{{ '/docs/assets/iam-role-flow.svg' | relative_url }}" alt="IAM role trust and permission flow"><figcaption>Passing a role and assuming it are separate authorization checks.</figcaption></figure>
+<figure tabindex="0"><img src="{{ '/docs/assets/iam-role-flow.svg' | relative_url }}" alt="IAM role trust and permission flow"><figcaption>Passing a role and assuming it are separate authorization checks.</figcaption></figure>
 
 ## Contents
 

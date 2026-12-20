@@ -10,7 +10,7 @@ en_url: /docs/iam-role-and-policy.html
 
 この文書では、Roleを引き受ける条件、引き受けた後の権限、resource側の許可を分けて考える。
 
-## 0. 一行で思い出す
+## 0. 概要
 
 > **Roleは一時的に名乗れる身分。Trust Policyは名乗ってよい条件、Permissions Policyは名乗った後にできること。**
 
@@ -22,12 +22,12 @@ Permissions Policy  入った主体が何をできるか
 
 ### 図で見る全体像
 
-<figure><img src="{{ '/docs/assets/ja/iam-role-flow.svg' | relative_url }}" alt="IAM Roleの信頼と権限の流れ"><figcaption>Roleを渡す許可と引き受ける許可は、それぞれ別に確認される。</figcaption></figure>
+<figure tabindex="0"><img src="{{ '/docs/assets/ja/iam-role-flow.svg' | relative_url }}" alt="IAM Roleの信頼と権限の流れ"><figcaption>Roleを渡す許可と引き受ける許可は、それぞれ別に確認される。</figcaption></figure>
 
 ### 章立て
 
 ```text
-0. 一行と全体図
+0. 概要と全体図
 1. RoleとPolicyの本質
 2. Trust PolicyとAssumeRole
 3. Identity-based PolicyとResource-based Policy
@@ -292,29 +292,41 @@ ECS Task credentialには`taskArn`の文脈が付くため、CloudTrailではど
 
 サービス間でも呼び出し元の証明が必要なら、SGやPrivateLinkでは足りず、mTLS、Athenz、SPIFFE、WIMSEなどのworkload identityが別に必要になる。
 
+AWSは、JWT-SVIDを発行するプレビュー機能として`sts:GetWebIdentityToken`も案内している。これは、STSが外部のWeb identity tokenを受け取る一般的な連携とは異なる。プレビュー機能を前提に設計する場合は、利用可能なリージョンや制約をAWSの最新資料で確認する。
+
 ---
 
-## 8. よくある誤解
+## 8. 確認項目
 
-### 8.1 Trust Policy = AssumeRole
+1. 呼び出し元と、引き受けるRoleを特定する。
+2. RoleのTrust Policyと、source、audience、external ID、principalに関する条件を確認する。
+3. Identity Policy、Resource Policy、Session Policy、Permissions Boundary、SCP、Endpoint Policyの適用範囲を確認する。
+4. `iam:PassRole`の対象Role ARNと、渡し先のAWSサービスを限定する。
+5. ECSでは、Execution Roleの操作権限とTask Roleのアプリケーション権限を分ける。
+6. 実際のAPIリクエストを検証し、CloudTrailのprincipalとsession contextを確認する。
+7. 特定workloadの証明が要件になる場合、AWS権限の範囲とは別にworkload identityを定義する。
+
+## 9. よくある誤解
+
+### 9.1 Trust Policy = AssumeRole
 
 違う。AssumeRoleは操作、Trust Policyはその操作を許可するかどうかの判定条件である。
 
-### 8.2 Resource-based PolicyはPermissions Policyの中にある
+### 9.2 Resource-based PolicyはPermissions Policyの中にある
 
 違う。Resource-based Policyはresource側に別に置かれ、API呼び出し時にIdentity-based Policyと合わせて評価される。
 
-### 8.3 ECSは何でもAssumeRoleできる
+### 9.3 ECSは何でもAssumeRoleできる
 
 違う。Trust Policy、Task Definition、操作者のPassRoleが揃ったときに、ECSが代理でAssumeRoleする。
 
-### 8.4 Task Roleを分ければworkload identityになる
+### 9.4 Task Roleを分ければworkload identityになる
 
 ならない。Roleをサービス単位で分けることは権限を絞るうえで有効だが、Trust Policyが証明するのはECS経由であることまでで、個々のTaskのidentityではない。
 
 ---
 
-## 9. 公式ドキュメント
+## 10. 公式ドキュメント
 
 - [Amazon ECS task IAM role](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html)
 - [The confused deputy problem](https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html)
