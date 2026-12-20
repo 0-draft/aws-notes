@@ -34,21 +34,28 @@
 ```mermaid
 flowchart LR
     Source["接続元<br/>他VPC / 他アカウント"]
+    OnPrem["オンプレミス<br/>ルータ"]
 
-    subgraph Choice["VPC同士のつなぎ方"]
+    subgraph Choice["つなぎ方"]
         TGW["Peering / Transit Gateway<br/>ネットワーク同士へ道を通す"]
         PrivateLink["PrivateLink<br/>特定サービスの窓口だけ出す"]
+        DX["Direct Connect<br/>ルータ間の物理回線"]
     end
 
     subgraph Destination["移行先VPC"]
         ALB["internal ALB<br/>HTTPの入口"]
         NLB["NLB<br/>PrivateLinkの受付"]
+        Endpoint["S3 Interface Endpoint<br/>Private IPの入口"]
         App["アプリ<br/>ECS Task / EC2"]
         DB["RDSなど<br/>Private Subnet"]
     end
 
+    S3["S3"]
+
     Source -->|"Private IPへ到達できる"| TGW --> ALB --> App
     Source -->|"自VPC内のInterface Endpointへ送る"| PrivateLink --> NLB --> App
+    OnPrem -->|"L1回線 / L2フレーム / L3 IP"| DX --> TGW
+    OnPrem -->|"Private IPへ送る"| DX --> Endpoint --> S3
     App --> DB
 ```
 
@@ -56,6 +63,7 @@ flowchart LR
 
 ```text
 Peering / TGW / PrivateLink  どう届くか
+Direct Connect               オンプレミスとAWSのルータ間を物理回線でつなぐ
 ALB / NLB                    固定の入口をどこに置くか
 Route Table                  どの道を通るか
 Security Group               誰を通すか
@@ -1087,6 +1095,17 @@ DNS設定がないと、S3の名前がインターネット側のアドレスへ
 
 ただし、回線を流れるのはIPパケットそのものではなく、IPパケットを包んだフレームを信号にしたものである。
 
+レイヤーで分けると、次の通りである。
+
+| レイヤー | 単位 | 役割 |
+|---|---|---|
+| L4 | TCPセグメント | ポート番号、再送、順序 |
+| L3 | IPパケット | 送信元IPから宛先IPへ届ける。ルータはここを見て出口を決める |
+| L2 | Ethernetフレーム | 次のルータへ渡す包み。VLAN IDもここ |
+| L1 | 物理信号 | 電気信号、光信号、ケーブル、ポート |
+
+ルータ間が回線である。回線を流れるのは、L3のIPパケットを包んだL2フレームを、L1信号にしたものである。
+
 ```text
 アプリのデータ
   ↓ 包む
@@ -1563,6 +1582,10 @@ Security Group = 許可
 | Gateway Endpoint | S3/DynamoDB向けroute table方式endpoint |
 | VPC Lattice | サービス単位の接続・認可基盤 |
 | Shared VPC | 中央VPCのSubnetを複数アカウントで共有する方式 |
+| L1 | 物理信号、ケーブル、ポートのレイヤー |
+| L2 | EthernetフレームとVLANのレイヤー |
+| L3 | IPパケットとルーティングのレイヤー |
+| L4 | TCP/UDPとポート番号のレイヤー |
 | Direct Connect | オンプレミスとAWSをつなぐ専用回線接続 |
 | VIF | Direct Connect専用線の中の論理的な接続口 |
 | BGP | ルータ同士がCIDRへの経路を教え合う仕組み |
