@@ -10,6 +10,8 @@ ja_url: /ja/docs/aws-vpc-networking.html
 
 Use routing for network reachability, PrivateLink to expose a specific service, and service endpoints for private access to supported AWS APIs. These patterns have different traffic paths and trust boundaries. A successful route does not prove that DNS, security groups, network ACLs, endpoint policies, IAM, or the application will allow a request.
 
+<figure><img src="{{ '/docs/assets/vpc-networking.svg' | relative_url }}" alt="AWS network connectivity patterns"><figcaption>Service boundaries and request flow.</figcaption></figure>
+
 ## Contents
 
 1. [VPC fundamentals](#1-vpc-fundamentals)

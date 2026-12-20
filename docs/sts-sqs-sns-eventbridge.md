@@ -41,45 +41,7 @@ STSだけidentity側で、残り3つはmessage/event側。
 
 ### 図で見る全体像
 
-```mermaid
-flowchart TB
-    App["アプリ / workload"]
-
-    subgraph Identity["Identity"]
-        STS["STS<br/>一時credentialを発行"]
-    end
-
-    subgraph Queue["仕事を後で処理する"]
-        SQS["SQS queue<br/>jobを並べる"]
-        Worker["worker<br/>取り出して処理"]
-        SQS --> Worker
-    end
-
-    subgraph Fanout["出来事を配る"]
-        SNS["SNS topic"]
-        SubA["在庫"]
-        SubB["メール"]
-        SubC["分析"]
-        SNS --> SubA
-        SNS --> SubB
-        SNS --> SubC
-    end
-
-    subgraph Routing["内容で振り分ける"]
-        Bus["EventBridge bus"]
-        RuleA["rule: 金額が高い"]
-        RuleB["rule: 海外注文"]
-        Review["審査"]
-        Shipping["配送"]
-        Bus --> RuleA --> Review
-        Bus --> RuleB --> Shipping
-    end
-
-    STS -.-> App
-    App --> SQS
-    App --> SNS
-    App --> Bus
-```
+<figure><img src="{{ '/docs/assets/event-delivery.svg' | relative_url }}" alt="Event delivery and identity services"><figcaption>Service boundaries and request flow.</figcaption></figure>
 
 SNSとEventBridgeはどちらも複数へ配れて、どちらも条件で絞れる。違いは、SNSがtopic中心の配布、EventBridgeがevent内容とrule中心のroutingという重心にある。
 

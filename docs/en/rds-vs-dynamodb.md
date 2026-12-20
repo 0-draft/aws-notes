@@ -10,6 +10,8 @@ ja_url: /ja/docs/rds-vs-dynamodb.html
 
 Choose a database from the access patterns, consistency needs, and operating model. RDS offers relational tables and SQL. DynamoDB is a managed key-value and document database whose data model is designed around known key-based requests. Neither is a general replacement for the other.
 
+<figure><img src="{{ '/docs/assets/data-choice.svg' | relative_url }}" alt="RDS and DynamoDB access patterns"><figcaption>Service boundaries and request flow.</figcaption></figure>
+
 ## 1. Amazon RDS
 
 RDS runs managed relational database engines. Tables, constraints, joins, and transactions support workloads with relationships and query needs that are difficult to enumerate in advance. Scaling commonly involves instance sizing, read replicas, connection management, and engine-specific limits. Multi-AZ deployment provides availability; a traditional single-standby Multi-AZ DB instance uses the standby for failover, not ordinary read traffic. Multi-AZ DB clusters have a different topology and can include readable instances.

@@ -54,27 +54,7 @@ DynamoDB
 
 ### 図で見る全体像
 
-```mermaid
-flowchart TB
-    App["アプリ"]
-
-    subgraph RDSPath["RDS: 探し方をDBへ任せる"]
-        SQL["SQL<br/>欲しい結果を宣言"]
-        Engine["query engine / optimizer<br/>index、join、集計を実行"]
-        Tables["正規化されたtable群"]
-        SQL --> Engine --> Tables
-    end
-
-    subgraph DynamoPath["DynamoDB: 探し方をkeyへ埋め込む"]
-        Access["access pattern<br/>聞き方を先に決める"]
-        Key["Partition Key / Sort Key / GSI<br/>棚の並び方"]
-        Partitions["partition群<br/>keyごとに分散"]
-        Access --> Key --> Partitions
-    end
-
-    App --> SQL
-    App --> Access
-```
+<figure><img src="{{ '/docs/assets/data-choice.svg' | relative_url }}" alt="RDS and DynamoDB access patterns"><figcaption>Service boundaries and request flow.</figcaption></figure>
 
 RDSは「データを正しく置いて、聞き方は後から考える」。DynamoDBは「聞き方を先に決めて、その質問に合う棚へ置く」。
 

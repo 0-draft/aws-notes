@@ -30,23 +30,7 @@ EKS              建物の運用基盤ごと借りる
 
 ### 図で見る全体像
 
-```mermaid
-flowchart TB
-    Client["client"] --> ALB["ALB<br/>入口"]
-    ALB --> TG["Target Group<br/>現在のTask一覧"]
-    TG --> TaskA["Task A"]
-    TG --> TaskB["Task B"]
-    TG --> TaskC["Task C"]
-
-    Service["ECS Service<br/>desired count = 3を維持"] -.-> TaskA
-    Service -.-> TaskB
-    Service -.-> TaskC
-
-    Definition["Task Definition<br/>image / CPU / memory / port / Role"] -.-> Service
-    Fargate["Fargate<br/>Taskを置く場所"] -.-> TaskA
-    Fargate -.-> TaskB
-    Fargate -.-> TaskC
-```
+<figure><img src="{{ '/docs/assets/ecs-service.svg' | relative_url }}" alt="ECS request path and service control"><figcaption>Service boundaries and request flow.</figcaption></figure>
 
 実線はrequestの流れ、点線はECSが管理する関係である。ECS Service自体は入口ではなく、Task群を維持する管理単位。
 

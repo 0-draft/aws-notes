@@ -10,6 +10,8 @@ ja_url: /ja/docs/ecs-and-app-runner.html
 
 ECS is an orchestration service: a task definition describes a workload, and a service keeps the desired number of tasks running. Fargate supplies serverless compute capacity for those tasks; it is not a separate orchestrator.
 
+<figure><img src="{{ '/docs/assets/ecs-service.svg' | relative_url }}" alt="ECS request path and service control"><figcaption>Service boundaries and request flow.</figcaption></figure>
+
 ## 1. ECS building blocks
 
 ### Task definitions and services

@@ -41,33 +41,7 @@ en_url: /docs/en/aws-vpc-networking.html
 
 ### 図で見る全体像
 
-```mermaid
-flowchart LR
-    Source["接続元<br/>他VPC / 他アカウント"]
-    OnPrem["オンプレミス<br/>ルータ"]
-
-    subgraph Choice["つなぎ方"]
-        TGW["Peering / Transit Gateway<br/>ネットワーク同士へ道を通す"]
-        PrivateLink["PrivateLink<br/>特定サービスの窓口だけ出す"]
-        DX["Direct Connect<br/>ルータ間の物理回線"]
-    end
-
-    subgraph Destination["移行先VPC"]
-        ALB["internal ALB<br/>HTTPの入口"]
-        NLB["NLB<br/>PrivateLinkの受付"]
-        Endpoint["S3 Interface Endpoint<br/>Private IPの入口"]
-        App["アプリ<br/>ECS Task / EC2"]
-        DB["RDSなど<br/>Private Subnet"]
-    end
-
-    S3["S3"]
-
-    Source -->|"Private IPへ到達できる"| TGW --> ALB --> App
-    Source -->|"自VPC内のInterface Endpointへ送る"| PrivateLink --> NLB --> App
-    OnPrem -->|"L1回線 / L2フレーム / L3 IP"| DX --> TGW
-    OnPrem -->|"Private IPへ送る"| DX --> Endpoint --> S3
-    App --> DB
-```
+<figure><img src="{{ '/docs/assets/vpc-networking.svg' | relative_url }}" alt="AWS network connectivity patterns"><figcaption>Service boundaries and request flow.</figcaption></figure>
 
 この図で分けるべきなのは、接続方式と入口と許可である。
 

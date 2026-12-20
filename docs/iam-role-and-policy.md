@@ -22,27 +22,7 @@ Permissions Policy  入った主体が何をできるか
 
 ### 図で見る全体像
 
-```mermaid
-flowchart LR
-    Operator["ECSを操作する人 / CI"]
-    TaskDef["Task Definition<br/>Task Roleを指定"]
-    PassRole["iam:PassRole<br/>Roleを渡してよいか"]
-    ECS["ECS<br/>ecs-tasks.amazonaws.com"]
-    Trust["Trust Policy<br/>ECSが名乗ってよいか"]
-    STS["STS<br/>一時credentialを発行"]
-    Task["ECS Task"]
-    Permission["Permissions Policy<br/>何ができるか"]
-    Resource["S3 / DynamoDB / SQS"]
-    ResourcePolicy["Resource-based Policy<br/>resourceが誰を受け入れるか"]
-
-    Operator --> TaskDef
-    Operator --> PassRole
-    TaskDef --> ECS
-    PassRole --> ECS
-    ECS --> Trust --> STS --> Task
-    Task --> Permission --> Resource
-    ResourcePolicy --> Resource
-```
+<figure><img src="{{ '/docs/assets/iam-role-flow.svg' | relative_url }}" alt="IAM role trust and permission flow"><figcaption>Service boundaries and request flow.</figcaption></figure>
 
 ### 章立て
 

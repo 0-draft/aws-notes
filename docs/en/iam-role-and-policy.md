@@ -10,6 +10,8 @@ ja_url: /ja/docs/iam-role-and-policy.html
 
 An IAM role is an identity with permissions that an authorized principal can assume. Policies describe what actions are allowed or denied and under which conditions. A role is useful only when both the trust relationship and the permission boundary are correct.
 
+<figure><img src="{{ '/docs/assets/iam-role-flow.svg' | relative_url }}" alt="IAM role trust and permission flow"><figcaption>Service boundaries and request flow.</figcaption></figure>
+
 ## 1. Trust and permissions are separate
 
 A role has a trust policy (also called the assume-role policy) that identifies who may obtain role credentials. It also has permissions policies that govern what those credentials may do. `sts:AssumeRole` is an API operation; the trust policy is the resource policy evaluated to decide whether the caller may use that operation.

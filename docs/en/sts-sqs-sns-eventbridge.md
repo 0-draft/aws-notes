@@ -10,6 +10,8 @@ ja_url: /ja/docs/sts-sqs-sns-eventbridge.html
 
 These services solve different problems. STS issues temporary credentials or tokens. SQS stores messages for consumers to retrieve. SNS distributes published messages to subscribers. EventBridge routes events using rules and event patterns.
 
+<figure><img src="{{ '/docs/assets/event-delivery.svg' | relative_url }}" alt="Event delivery and identity services"><figcaption>Service boundaries and request flow.</figcaption></figure>
+
 ## 1. STS and identity direction
 
 STS is commonly used to obtain temporary AWS credentials by assuming a role. In role assumption, a caller requests credentials for an AWS role and the role trust policy decides whether that caller is trusted. Web identity federation maps an external identity token to an AWS role according to the configured issuer, audience, and subject conditions. Keep the identity provider, token issuer, audience, and direction of trust clear when drawing the flow.
