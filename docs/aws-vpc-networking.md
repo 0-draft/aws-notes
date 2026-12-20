@@ -2,6 +2,8 @@
 
 最終確認: 2026-12-20
 
+この文書では、接続要件から方式を選び、構成を組み、届かないときにどこから調べるかを扱う。設定を進める前に[判断順序](#12-移行ケースでの判断順序)、作業中は[代表構成](#13-代表構成)と[障害切り分け](#14-障害切り分け)を見る。
+
 ## 0. 一行で思い出す
 
 > **TGWは道、PrivateLinkは窓口。  
@@ -92,6 +94,15 @@ IAM / mTLS / アプリ認証       呼び出し元が誰か
 16 用語集
 17 公式ドキュメント
 ```
+
+### このページ内の目次
+
+- [基本部品](#1-vpcの基本部品) · [ALB / NLB](#2-albとnlb)
+- [Peering](#4-vpc-peering) · [Transit Gateway](#5-transit-gateway) · [PrivateLink](#6-privatelink)
+- [Endpoint](#7-interface-endpointとgateway-endpoint) · [VPC Lattice](#8-vpc-lattice) · [Shared VPC](#9-shared-vpc)
+- [Direct Connect](#10-direct-connectとオンプレミス接続) · [方式比較](#11-方式比較)
+- [判断順序](#12-移行ケースでの判断順序) · [代表構成](#13-代表構成) · [障害切り分け](#14-障害切り分け)
+- [よくある誤解](#15-よくある誤解) · [用語集](#16-用語集) · [公式資料](#17-公式ドキュメント)
 
 ---
 
@@ -1439,11 +1450,74 @@ Interface Endpoint
 
 HTTP host/path routing、WAF、ALB認証連携などが必要な場合の構成である。部品が増えるため、NLBだけで足りない理由を明確にする。
 
+### 13.4 例で追う: 社内APIをPrivateLinkで公開する
+
+接続元VPCと提供側VPCのCIDRが重複していて、提供側はAPIだけ公開したいとする。VPC全体のrouteを共有せず、提供側NLBをEndpoint Serviceとして登録し、接続元にInterface Endpointを作る。
+
+```text
+consumer VPC                         provider VPC
+App -> Interface Endpoint -> AWS PrivateLink -> NLB -> API targets
+```
+
+作業の順序は、先にprovider側の受付を作り、その後consumerを接続する。
+
+1. provider側でNLBとTarget Groupを作り、API targetがhealthyになることを確認する。
+2. NLBからEndpoint Serviceを作る。必要なAZを有効にし、利用を許すAWS principalを設定する。
+3. consumer側でInterface Endpointを作り、Endpoint Service名とSubnetを指定する。
+4. 手動acceptanceを使う場合は、provider側で接続要求を確認して承認する。
+5. consumer側DNSからEndpoint DNS名を引き、TCP/TLSとアプリ応答を確認する。
+
+確認時は、PrivateLinkの接続状態、Endpoint ENIのSG、NLB listener、target health、TLS名の順で見る。PrivateLinkを作っただけではAPI認証は済まない。API tokenやmTLSなどは別に必要である。
+
+### 13.5 例で追う: オンプレミスからS3へPrivate接続する
+
+オンプレミスのupload workerが東京リージョンのS3へ接続し、社内の出口からinternetへ出したくない構成を考える。Direct ConnectとTGWを経由し、接続用VPCのS3 Interface Endpointへ到達させる。
+
+```text
+upload worker -> on-prem router -> DX -> TGW -> endpoint VPC
+  -> S3 Interface Endpoint -> S3
+```
+
+この構成では、少なくとも次の3つを別々に通す。
+
+- **経路**: BGPでオンプレミスとAWSのprefixを交換し、TGWとVPCの両方に往復routeを用意する。
+- **名前**: オンプレミスのDNS問い合わせがAWS側Resolverへ届き、S3名がInterface EndpointのIPへ解決されるようにする。
+- **権限**: Endpoint policy、IAM、S3 bucket policyで、対象bucketと操作を許可する。
+
+DNSだけPrivateにしても経路がなければ届かず、経路だけあってもS3への認可がなければ書き込めない。Gateway EndpointはVPC内のroute table用なので、このオンプレミスからの入口にはならない。
+
+### 13.6 例で追う: 既存TGWに新VPCを参加させる
+
+複数の社内サービスへ接続する新VPCなら、中央TGWへ参加させるのが自然なことが多い。ただしattachment作成だけでは通信できない。
+
+```text
+新VPC route -> TGW attachment -> TGW route table -> service VPC
+service VPC route -> TGW attachment -> TGW route table -> 新VPC
+```
+
+VPC側subnet route、TGW attachment subnet、TGW route table association、propagationまたはstatic route、戻りrouteを一組として確認する。中央側の分離ルールやCIDR割当を先に確認し、疎通後はReachability Analyzerで想定pathを確認する。
+
 ---
 
 ## 14. 障害切り分け
 
-### 14.1 共通の順番
+最初に症状を分類する。すべての通信に同じ確認手順を当てるより、失敗した段階を絞る方が早い。
+
+### 14.1 症状から始める
+
+| 見えている症状 | まず確かめる | 次に見る |
+|---|---|---|
+| 名前が引けない、またはPublic IPになる | どのDNS resolverへ問い合わせているか、返ったA/AAAA | Private Hosted Zone association、Resolver rule、Private DNS設定 |
+| TCPがtimeoutする | 宛先IP/port、接続元と宛先のroute | SG/NACL、TGW/Peering経路、Endpointの状態 |
+| すぐconnection refusedになる | 宛先へ到達しているか、portでlistenしているか | LB listener、target port、アプリbind address |
+| LBから5xxが返る | LB access logとtarget health reason | target SG、health check path/port、アプリ応答 |
+| TCP/TLSは通るが401/403 | アプリやAWS APIの認証主体 | IAM/S3 policy/Endpoint policy、token、WAF |
+| 片方向だけ通る | 戻りrouteとstateful/stateless filter | TGW route table、NACLのephemeral port、firewall経路 |
+| AZによって失敗する | 失敗AZのEndpoint/LB target有無 | subnet route、AZ有効化、cross-zone設定とtarget配置 |
+
+`dig`や`nslookup`で名前の答えを記録し、`nc -vz host port`や`curl -v`でDNS、TCP、TLS、HTTPを分けて見る。AWS APIの認可失敗は、VPC Flow Logsだけでは許可理由まで分からないため、サービス側のログやCloudTrailも確認する。
+
+### 14.2 共通の順番
 
 ```text
 1. DNS名が期待したPrivate IPへ解決されるか
@@ -1469,7 +1543,7 @@ HTTP host/path routing、WAF、ALB認証連携などが必要な場合の構成�
 | TLS error | 証明書SAN、SNI、信頼チェーン |
 | 401 / 403 | 認証・認可、WAF、auth policy |
 
-### 14.2 Peeringで届かない
+### 14.3 Peeringで届かない
 
 確認すること:
 
@@ -1480,7 +1554,7 @@ HTTP host/path routing、WAF、ALB認証連携などが必要な場合の構成�
 - DNSがPublic IPではなくPrivate IPを返しているか
 - transitive routingを前提にしていないか
 
-### 14.3 TGWで届かない
+### 14.4 TGWで届かない
 
 確認すること:
 
@@ -1493,7 +1567,7 @@ HTTP host/path routing、WAF、ALB認証連携などが必要な場合の構成�
 - CIDR重複でpropagationされていない可能性はないか
 - 中央基盤のsegmentationで意図的に止められていないか
 
-### 14.4 PrivateLinkで届かない
+### 14.5 PrivateLinkで届かない
 
 確認すること:
 
@@ -1508,6 +1582,8 @@ HTTP host/path routing、WAF、ALB認証連携などが必要な場合の構成�
 - TLS証明書の名前が接続DNS名と合っているか
 
 Interface Endpointはpingに応答しないことがある。疎通確認にはTCP接続確認を使う。
+
+VPC内のAWSリソース間で、routeやSGなど設定上の経路を調べるときはReachability Analyzerが使える。これは設定をモデル化する静的解析で、実パケットを送ってDNS、アプリ、TLS、IAMの動作まで試験するものではない。解析結果がreachableでも、アプリ側の確認は別に行う。
 
 ---
 
@@ -1605,6 +1681,7 @@ Security Group = 許可
 - [Transit gateways](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-transit-gateways.html)
 - [Amazon VPC attachments in AWS Transit Gateway](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html)
 - [How AWS Transit Gateway works](https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html#TGW_Scenarios)
+- [Troubleshoot reachability issues using Reachability Analyzer](https://docs.aws.amazon.com/vpc/latest/userguide/reachability-analyzer.html)
 - [Create a service powered by AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html)
 - [Access an AWS service using an interface VPC endpoint](https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html)
 - [Gateway endpoints](https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html)
@@ -1612,4 +1689,6 @@ Security Group = 許可
 - [VPC Lattice service network access settings](https://docs.aws.amazon.com/vpc-lattice/latest/ug/service-network-access.html)
 - [AWS Direct Connect user guide](https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html)
 - [AWS Direct Connect virtual interfaces](https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html)
+- [AWS Direct Connect Resiliency Toolkit](https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_toolkit.html)
+- [Direct Connect failover test](https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_failover.html)
 - [Access Amazon S3 from on-premises networks using AWS PrivateLink](https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html)
