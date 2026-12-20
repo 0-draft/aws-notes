@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1100" viewBox="0 0 1800 1100" role="img" aria-labelledby="title desc">
+<title id="title">DXを流れるのは、包み直されたIPパケット</title>
+<desc id="desc">オンプレサーバからオンプレ側ルータ、AWS側ルータ、VPC内Endpointまで、L4からL1の包みと包み直しを示す図。最終宛先IPは原則変わらず、L2の封筒とL1信号は区間ごとに作り直される。</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#34495e"/></marker>
+<style>.bg{fill:#f7f9fb}.title{font:700 46px sans-serif;fill:#17212b}.subtitle{font:27px sans-serif;fill:#52616f}.panel{fill:#fff;stroke:#52616f;stroke-width:2}.panel-title{font:700 29px sans-serif;fill:#17212b;text-anchor:middle}.panel-sub{font:23px sans-serif;fill:#52616f;text-anchor:middle}.box{stroke:#52616f;stroke-width:1.5}.box-title{font:700 25px sans-serif;fill:#17212b;text-anchor:middle}.box-text{font:21px sans-serif;fill:#34495e;text-anchor:middle}.arrow{stroke:#34495e;stroke-width:4;fill:none;marker-end:url(#arrow)}.remember{fill:#e7f4e4;stroke:#4d7c4d;stroke-width:2}.remember-title{font:700 29px sans-serif;fill:#245c2c}.remember-text{font:26px sans-serif;fill:#17212b}.footer{font:22px sans-serif;fill:#52616f}</style></defs>
+<rect class="bg" width="1800" height="1100"/>
+<text class="title" x="60" y="72">DXを流れるのは、包み直されたIPパケット</text>
+<text class="subtitle" x="60" y="116">最終宛先IPは変わらない。変わるのは、区間ごとの「次の相手」への包み（L2）と信号（L1）。</text>
+<rect class="panel" x="60" y="160" width="390" height="560" rx="18"/>
+<text class="panel-title" x="255.0" y="208">1 オンプレサーバ</text>
+<text class="panel-sub" x="255.0" y="244">192.168.10.20</text>
+<rect class="box" x="84" y="272" width="342" height="92" rx="14" fill="#fff3cf"/>
+<text class="box-title" x="255.0" y="310">L4 TCP</text>
+<text class="box-text" x="255.0" y="342">宛先ポート 443</text>
+<rect class="box" x="84" y="380" width="342" height="92" rx="14" fill="#dceaff"/>
+<text class="box-title" x="255.0" y="418">L3 IPパケット</text>
+<text class="box-text" x="255.0" y="450">192.168.10.20 → 10.0.1.50</text>
+<rect class="box" x="84" y="488" width="342" height="92" rx="14" fill="#e7f4e4"/>
+<text class="box-title" x="255.0" y="526">L2 Ethernetフレーム</text>
+<text class="box-text" x="255.0" y="558">次の相手 = オンプレ側ルータ</text>
+<rect class="box" x="84" y="596" width="342" height="92" rx="14" fill="#edf1f5"/>
+<text class="box-title" x="255.0" y="634">L1 物理信号</text>
+<text class="box-text" x="255.0" y="666">LANケーブルを電気信号で</text>
+<path class="arrow" d="M 456 440 L 484 440"/>
+<rect class="panel" x="490" y="160" width="390" height="560" rx="18"/>
+<text class="panel-title" x="685.0" y="208">2 オンプレ側ルータ</text>
+<text class="panel-sub" x="685.0" y="244">経路表で出口を決める</text>
+<rect class="box" x="514" y="272" width="342" height="92" rx="14" fill="#e7f4e4"/>
+<text class="box-title" x="685.0" y="310">L2を外す</text>
+<text class="box-text" x="685.0" y="342">包みを開ける</text>
+<rect class="box" x="514" y="380" width="342" height="92" rx="14" fill="#dceaff"/>
+<text class="box-title" x="685.0" y="418">L3 宛先IPを見る</text>
+<text class="box-text" x="685.0" y="450">10.0.0.0/16 → DX用ポート</text>
+<rect class="box" x="514" y="488" width="342" height="92" rx="14" fill="#e7f4e4"/>
+<text class="box-title" x="685.0" y="526">新しいL2で包む</text>
+<text class="box-text" x="685.0" y="558">VLAN IDを付ける</text>
+<rect class="box" x="514" y="596" width="342" height="92" rx="14" fill="#edf1f5"/>
+<text class="box-title" x="685.0" y="634">L1 物理信号</text>
+<text class="box-text" x="685.0" y="666">DX用ポートから光信号で出す</text>
+<path class="arrow" d="M 886 440 L 914 440"/>
+<rect class="panel" x="920" y="160" width="390" height="560" rx="18"/>
+<text class="panel-title" x="1115.0" y="208">3 AWS側ルータ</text>
+<text class="panel-sub" x="1115.0" y="244">DX拠点 / VIF</text>
+<rect class="box" x="944" y="272" width="342" height="92" rx="14" fill="#edf1f5"/>
+<text class="box-title" x="1115.0" y="310">L1を受ける</text>
+<text class="box-text" x="1115.0" y="342">光信号 → フレームに戻す</text>
+<rect class="box" x="944" y="380" width="342" height="92" rx="14" fill="#e7f4e4"/>
+<text class="box-title" x="1115.0" y="418">L2を外す</text>
+<text class="box-text" x="1115.0" y="450">VLANの包みを開ける</text>
+<rect class="box" x="944" y="488" width="342" height="92" rx="14" fill="#dceaff"/>
+<text class="box-title" x="1115.0" y="526">L3 宛先IPを見る</text>
+<text class="box-text" x="1115.0" y="558">10.0.1.50 → TGW → VPC</text>
+<rect class="box" x="944" y="596" width="342" height="92" rx="14" fill="#e7f4e4"/>
+<text class="box-title" x="1115.0" y="634">新しい包みで次へ</text>
+<text class="box-text" x="1115.0" y="666">区間ごとに作り直す</text>
+<path class="arrow" d="M 1316 440 L 1344 440"/>
+<rect class="panel" x="1350" y="160" width="390" height="560" rx="18"/>
+<text class="panel-title" x="1545.0" y="208">4 VPC内 Endpoint</text>
+<text class="panel-sub" x="1545.0" y="244">10.0.1.50 → S3</text>
+<rect class="box" x="1374" y="272" width="342" height="92" rx="14" fill="#dceaff"/>
+<text class="box-title" x="1545.0" y="310">L3 宛先に到達</text>
+<text class="box-text" x="1545.0" y="342">10.0.1.50 が受け取る</text>
+<rect class="box" x="1374" y="380" width="342" height="92" rx="14" fill="#fff3cf"/>
+<text class="box-title" x="1545.0" y="418">L4 TCP</text>
+<text class="box-text" x="1545.0" y="450">443で接続が成立</text>
+<rect class="box" x="1374" y="488" width="342" height="92" rx="14" fill="#e7f4e4"/>
+<text class="box-title" x="1545.0" y="526">その先</text>
+<text class="box-text" x="1545.0" y="558">PrivateLink → S3</text>
+<rect class="box" x="1374" y="596" width="342" height="92" rx="14" fill="#edf1f5"/>
+<text class="box-title" x="1545.0" y="634">アプリから見えるもの</text>
+<text class="box-text" x="1545.0" y="666">宛先・バケット・認証情報だけ</text>
+<rect class="remember" x="60" y="770" width="1680" height="190" rx="18"/>
+<text class="remember-title" x="95" y="825">覚え方</text>
+<text class="remember-text" x="95" y="875">L3 = 最終住所（原則変わらない）　L2 = 次の相手への封筒（区間ごとに作り直す）　L1 = 封筒を運ぶ信号</text>
+<text class="remember-text" x="95" y="922">「パケットが回線を流れる」は略。正確には、IPパケットを包んだフレームが信号として流れている。</text>
+<text class="footer" x="60" y="1025">※ NATを通る構成では送信元IPが書き換わる。DX自体はNATではない。</text>
+</svg>
