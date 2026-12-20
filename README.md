@@ -1,177 +1,127 @@
-# AWS notes
+# AWS Notes
 
-AWSのネットワーク、コンピュート、データ、メッセージ、Identity、コストで忘れやすいことを、判断できる形で残すためのprivate notes。
+AWS networking, compute, data, messaging, identity, and cost notes organized around decisions and operational boundaries. The GitHub Pages guide starts at [0-draft.github.io/aws-notes](https://0-draft.github.io/aws-notes/); switch to [Japanese](https://0-draft.github.io/aws-notes/ja/). The Japanese repository overview is [README.ja.md](README.ja.md).
 
-GitHub Pages用の構成ガイドは `index.html`、共通レイアウトは `_layouts/`、画面のCSSとJavaScriptは `assets/`、公開設定は `_config.yml` と `.github/workflows/pages.yml` に置く。詳細な説明の正本は引き続き `docs/` のMarkdownとする。初回公開時はRepository SettingsのPagesでSourceをGitHub Actionsに設定する。Pagesで公開した内容はインターネットから閲覧できる。
+The repository and Pages site are public. Do not add credentials, customer data, internal addresses, or material that should not be public.
 
-## 0. 最初に思い出す一行
+## One-minute model
 
-> **TGWは道、PrivateLinkは窓口。  
-> Interface Endpointは自VPC内の入口、NLBは相手側の受付。  
-> Direct Connectは、ルータ間を物理回線でつなぐ道。**
+> **Transit Gateway is a road; PrivateLink is a service entrance. An interface endpoint is on the consumer side; an NLB fronts the provider service. Direct Connect is the physical path between routers.**
 
-## 1. 図で見る全体像
+## Architecture overview
 
-このREADMEは入口と全体像を示す。個別サービスの設定・制約・判断材料は各文書にまとめている。
-
-AWSの部品は、製品名ではなく「何を担当するか」で箱へ入れると混ざりにくい。
+This overview groups AWS components by responsibility. Individual notes show detailed constraints, paths, and operational checks.
 
 ![AWS architecture responsibilities overview](docs/assets/architecture-overview.svg)
 
-見る順番は、だいたい次でよい。
+Read the system in this order:
 
 ```text
-入口と道
-  誰が、どこから、どのIPへ届くか
-
-実行
-  何が、何個、どこで動き続けるか
-
-状態
-  データを後からどう聞くか
-
-非同期
-  すぐ処理するか、並べるか、配るか、振り分けるか
-
-Identity
-  誰として、どこまで呼べるか
-
-コスト
-  空き容量、冗長化、データ移動、運用を誰が持つか
+Ingress and paths   Who can reach which address, from where?
+Runtime             What runs, how many copies, and where?
+State               How does the application query and update data?
+Async work          Is work queued, fanned out, or routed by event content?
+Identity            Which principal can call which API?
+Cost                Who owns idle capacity, redundancy, data movement, and operations?
 ```
 
-## 2. 読む順番
+## Reading order
 
-1. [AWS VPCネットワーク詳細](docs/aws-vpc-networking.md)
-   - VPC、Subnet、CIDR、Route Table、Security Group
-   - ALB / NLB
-   - VPC Peering、Transit Gateway、PrivateLink
-   - Interface EndpointとGateway Endpoint
-   - VPC Lattice、Shared VPC
-   - Direct Connect、VIF、BGP、L1〜L4、オンプレミスからS3へのPrivate接続
-   - 構築シーケンス、通信シーケンス、障害切り分け
-2. [ECSとApp Runner](docs/ecs-and-app-runner.md)
-   - ECSはcontainerのdesired stateを維持するcontroller
-   - Task Definition、Task、Service、Cluster
-   - Fargate、Task RoleとExecution Role
-   - App Runner、ECS Express Modeとの違い
-   - Fargate TaskのNAT / VPC Endpointによる通信経路
-3. [RDS vs DynamoDB](docs/rds-vs-dynamodb.md)
-   - SQLで後から聞くDBと、keyで引くDBの違い
-   - Redisとの違い、棚の並び方としてのkey設計
-   - Partition Key、Query、Scan、GSI
-   - Multi-AZ standbyとRead Replicaの違い
-   - なぜDynamoDBはDBサーバ運用が要らなくなるのか
-   - 判断チェックリスト
-4. [STS / SQS / SNS / EventBridge](docs/sts-sqs-sns-eventbridge.md)
-   - STSは鍵、SQSは列、SNSは拡声器、EventBridgeは振り分け係
-   - Pub/SubでPublisherとSubscriberが切り離される理由
-   - SNSとEventBridgeが重なる範囲と、周辺機能の違い
-   - SNS -> SQS、EventBridge -> SQSなどの組み合わせ
-5. [IAM RoleとPolicy](docs/iam-role-and-policy.md)
-   - Roleは一時的に名乗れる身分、Trust Policyは名乗ってよい条件
-   - Identity-based PolicyとResource-based Policyの違い
-   - ECS Task Role、`ecs-tasks.amazonaws.com`、`iam:PassRole`
-   - Confused deputyと`aws:SourceAccount` / `aws:SourceArn`
-   - Workload identityとの差
-6. [AWSコストの考え方](docs/aws-cost-model.md)
-   - 単価より先に見るべき構造
-   - EC2 / ECS / EKSの違い
-   - ネットワーク課金
-   - 見積もりの出し方
+1. [AWS VPC networking](docs/aws-vpc-networking.md)
+   - VPC, subnets, CIDRs, route tables, security groups, and network ACLs
+   - ALB and NLB; peering, Transit Gateway, and PrivateLink
+   - Interface and gateway endpoints, VPC Lattice, and shared VPC
+   - Direct Connect, VIF, BGP, packet layers, and private on-premises S3 access
+   - Build sequences, packet paths, and symptom-led troubleshooting
+2. [ECS and App Runner](docs/ecs-and-app-runner.md)
+   - Task definitions, tasks, services, and clusters
+   - Fargate, task roles, and execution roles
+   - App Runner and ECS Express Mode
+   - NAT and VPC endpoint paths for Fargate tasks
+3. [RDS and DynamoDB](docs/rds-vs-dynamodb.md)
+   - SQL queries versus key-designed access patterns
+   - Redis comparison, partition keys, Query, Scan, and indexes
+   - Read replicas and Multi-AZ standby behavior
+   - Cost, operations, and a decision checklist
+4. [STS, SQS, SNS, and EventBridge](docs/sts-sqs-sns-eventbridge.md)
+   - Temporary credentials, queues, fan-out, and event routing
+   - Publish/subscribe and the overlap between SNS and EventBridge
+   - Retry, ordering, duplicate delivery, and common combinations
+5. [IAM roles and policies](docs/iam-role-and-policy.md)
+   - Trust, identity permissions, resource policies, and `iam:PassRole`
+   - ECS task roles, `ecs-tasks.amazonaws.com`, and confused deputy protections
+   - The difference between an AWS role and workload identity
+6. [AWS cost model](docs/aws-cost-model.md)
+   - Capacity, availability multipliers, data movement, and managed operations
+   - EC2, ECS, and EKS cost components
+   - Regional price references and reviewable estimates
 
-### 文書ごとの章立て
+## Chapter map
 
-| 文書 | 最初に見る章 | 判断に使う章 | 困ったときに見る章 |
-|---|---|---|---|
-| VPCネットワーク | 0. 全体像、1. 基本部品、10. Direct Connect | 11. 方式比較、12. 判断順序、13. 代表構成 | 14. 障害切り分け、15. よくある誤解 |
-| ECSとApp Runner | 0. 全体像、1. ECSの本質 | 2. App Runnerとの違い、3. 移行案件での見方 | 4. よくある誤解 |
-| RDS vs DynamoDB | 0. 全体像、3. 設計の順序 | 4. 例で比べる、7. 判断チェックリスト | 8. よくある誤解 |
-| STS / SQS / SNS / EventBridge | 0〜1. 全体像、4. Pub/Sub | 7. SNSとEventBridge、8. 選び方 | 9. 組み合わせ、10. 注意 |
-| IAM RoleとPolicy | 0. 全体像、1. RoleとPolicyの本質 | 4. ECS Task Role、5. PassRole、6. Confused deputy | 8. よくある誤解 |
-| AWSコスト | 0. 結論、1〜5. コストの構造 | 6. EC2 / ECS / EKS、9. 見積もり | 7〜8. 単価の目安 |
+| Note | Start here | Make a decision | Troubleshoot or review |
+| --- | --- | --- | --- |
+| [VPC networking](docs/aws-vpc-networking.md) | VPC fundamentals and Direct Connect | Compare connection patterns and representative architectures | Symptom-led checks and common misconceptions |
+| [ECS / App Runner](docs/ecs-and-app-runner.md) | ECS control model | Compare App Runner, Express Mode, and Fargate | Task reachability and role boundaries |
+| [RDS / DynamoDB](docs/rds-vs-dynamodb.md) | Data model and query order | Workload examples and decision checklist | Cost, operations, misconceptions |
+| [STS / SQS / SNS / EventBridge](docs/sts-sqs-sns-eventbridge.md) | Service roles and identity direction | SNS versus EventBridge and selection guide | Delivery combinations and operational notes |
+| [IAM](docs/iam-role-and-policy.md) | Role and policy fundamentals | Task role, `PassRole`, and trust conditions | Review checklist and misconceptions |
+| [Cost](docs/aws-cost-model.md) | Cost drivers | Compute and network cost components | Assumptions, ranges, and buffer |
 
-各文書は、だいたい次の順で読めるようにしている。
+Each detailed note starts with its purpose and diagram, then moves through fundamentals, choices, examples, common misconceptions, and official references.
+
+## Find a note from a requirement
+
+| Need or symptom | Start with | Check first |
+| --- | --- | --- |
+| Reach several services in another VPC | [Peering and Transit Gateway](docs/aws-vpc-networking.md) | CIDR overlap, forward and return routes, existing hub |
+| Expose one service without routing the whole VPC | [PrivateLink](docs/aws-vpc-networking.md) | NLB, allowed principals, acceptance, consumer endpoint |
+| Reach a private AWS address from on premises | [Direct Connect / VPN](docs/aws-vpc-networking.md) | BGP prefixes, redundancy, DNS, return path |
+| Access S3 privately from on premises | [S3 endpoint paths](docs/aws-vpc-networking.md) | Endpoint DNS, endpoint policy, IAM and bucket policy |
+| DNS works but TCP times out | [Network troubleshooting](docs/aws-vpc-networking.md) | Routes, SG/NACL, listeners, target health, return path |
+| A running Fargate task cannot call an AWS API | [Fargate reachability](docs/ecs-and-app-runner.md) | NAT or endpoint, DNS, task SG, IAM role |
+| Choose a database for known requests | [RDS / DynamoDB checklist](docs/rds-vs-dynamodb.md) | Access patterns, consistency, transactions, ownership |
+| Deliver one event to several consumers | [SNS / EventBridge](docs/sts-sqs-sns-eventbridge.md) | Fan-out or routing, retries, dead-letter handling |
+| Determine who can assume a role and what it can do | [IAM role model](docs/iam-role-and-policy.md) | Trust, PassRole, permission and resource policies |
+| Explain a higher-than-expected bill | [AWS cost model](docs/aws-cost-model.md) | Runtime, AZ count, NAT/endpoints, transfer, retention |
+
+## Architecture patterns at a glance
+
+| Pattern | Create or configure | Verify before traffic | Keep operating |
+| --- | --- | --- | --- |
+| Peering | Accept connection; add routes and SG/NACL rules on both sides | Non-overlapping CIDRs, both route directions, DNS requirements | Route ownership and migration trigger as connection count grows |
+| Transit Gateway | Attachments, TGW route-table association/propagation, VPC routes | Attachment state, both TGW routes, subnet routes | Central route-change process, segmentation, incident ownership |
+| PrivateLink | Provider NLB and endpoint service; principals; consumer interface endpoint | Acceptance, endpoint DNS, security groups on both sides, target health | Consumer lifecycle, approval, capacity, and charges |
+| Direct Connect | Connection/VIF, BGP, VGW or DXGW/TGW routing | Prefixes in both directions, DNS, actual redundant-path failover | Circuit/BGP monitoring and recurring failover exercises |
+
+This is a review checklist, not a substitute for environment-specific CIDRs, ports, AZ counts, approvals, or runbooks. See the [VPC networking note](docs/aws-vpc-networking.md) for detailed sequences.
+
+## Diagram standards
+
+The diagrams use current [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/) for actual AWS services, without recoloring the official service artwork. Each diagram limits itself to a small number of related flows, labels the VPC or service boundary, and uses solid arrows for traffic and dashed lines for control relationships. Alt text summarizes the diagram for readers who cannot see it. The icon source and release are recorded in [`docs/assets/aws-icons/README.md`](docs/assets/aws-icons/README.md).
+
+## Repository structure
 
 ```text
-0章  一行と全体図
-前半 部品の本質
-中盤 方式比較と判断
-後半 例、誤解、障害切り分け、公式ドキュメント
+.
+├── .github/workflows/pages.yml   GitHub Pages build and deploy
+├── _layouts/default.html         Shared page shell and language switch
+├── assets/                       Site CSS, JavaScript, favicon, and touch icon
+├── docs/                         English Markdown source pages
+│   ├── ja/                       Japanese Markdown versions
+│   └── assets/                   AWS icons and architecture SVGs
+├── index.html                    English default landing page
+├── ja/index.html                 Japanese landing page
+├── _config.yml                   Jekyll and Pages configuration
+├── README.md                     English repository overview
+└── README.ja.md                  Japanese repository overview
 ```
 
-### 困ったときの入口
+The Pages source is published through GitHub Actions. Changes to Markdown or assets on `main` are built and deployed by the workflow. Everything in this repository is public.
 
-| 知りたいこと | 見る文書 |
-|---|---|
-| 別VPC・別アカウントからどう届くか | [VPCネットワーク](docs/aws-vpc-networking.md) 4〜9章 |
-| オンプレミスからPrivate IPでAWSへ届くか | [VPCネットワーク](docs/aws-vpc-networking.md) 10章 |
-| S3へPrivateに接続するか | [VPCネットワーク](docs/aws-vpc-networking.md) 7章、10章 |
-| SGを開けたのに届かない | [VPCネットワーク](docs/aws-vpc-networking.md) 1章、14章 |
-| ECS Taskを何個、どう維持するか | [ECSとApp Runner](docs/ecs-and-app-runner.md) 1章 |
-| RDSとDynamoDBのどちらか | [RDS vs DynamoDB](docs/rds-vs-dynamodb.md) 3〜4章、7章 |
-| Queue、Pub/Sub、Event routingのどれか | [STS / SQS / SNS / EventBridge](docs/sts-sqs-sns-eventbridge.md) 4章、7〜8章 |
-| 誰がRoleを名乗れて、何ができるか | [IAM RoleとPolicy](docs/iam-role-and-policy.md) 1〜6章 |
-| なぜ高いのか、見積もりをどう出すか | [AWSコスト](docs/aws-cost-model.md) 1〜6章、9章 |
+## Pricing note
 
-### 要件から引く早見表
+Rates in the cost guide are dated reference points for Tokyo, not a quote. AWS prices vary by Region and date. Recheck the linked official pricing source before using a number for a decision.
 
-| やりたいこと / 症状 | まず見る | 先に確認する条件 |
-|---|---|---|
-| 2つのVPC間で複数サービスへ接続したい | [VPCネットワーク](docs/aws-vpc-networking.md#4-vpc-peering)、[TGW](docs/aws-vpc-networking.md#5-transit-gateway) | CIDR重複、往復route、既存の中央ネットワーク |
-| VPC全体を見せず、特定サービスだけ公開したい | [PrivateLink](docs/aws-vpc-networking.md#6-privatelink) | NLB、Endpoint Service許可、接続受け入れ、consumer側Endpoint |
-| オンプレミスからAWSのPrivate IPへ接続したい | [Direct Connect / VPN](docs/aws-vpc-networking.md#10-direct-connectとオンプレミス接続) | BGP経路、冗長性、DNS、復路 |
-| オンプレミスからS3へPrivate接続したい | [S3 Interface Endpoint](docs/aws-vpc-networking.md#102-オンプレミスからs3へ上げる例) | DNSがEndpoint IPを返すこと、Endpoint policy、IAM/S3 policy |
-| 名前解決はできるがTCP接続できない | [症状別切り分け](docs/aws-vpc-networking.md#141-症状から始める) | route、SG/NACL、LB listener、target health、戻り経路 |
-| Taskが起動するが外部サービスへ出られない | [ECSとApp Runner](docs/ecs-and-app-runner.md#16-fargateのネットワーク到達性) | NATまたは必要なVPC Endpoint、DNS、Task SG、IAM |
-| DBの問い合わせ方が先に決まっている | [RDS vs DynamoDB](docs/rds-vs-dynamodb.md#7-判断チェックリスト) | access pattern、整合性、transaction、運用担当 |
-| 1つの出来事を複数consumerへ届けたい | [SNSとEventBridge](docs/sts-sqs-sns-eventbridge.md#7-snsとeventbridgeの違い) | fanout中心か、event routing中心か、retry/DLQ |
-| 想定より請求が増えた | [AWSコスト](docs/aws-cost-model.md#9-見積もりの出し方) | 稼働時間、AZ数、NAT/Endpoint、データ転送、保持期間 |
+## Public information
 
-### 代表構成の作業チェック
-
-これは設定値の代わりではなく、レビュー時に抜けを探すチェックリストである。実際のCIDR、ポート、AZ数、承認者は環境ごとに決める。
-
-| 方式 | 作る / 設定する | 疎通前に確かめる | 運用で残すもの |
-|---|---|---|---|
-| Peering | accepter承認、両側route、SG/NACL | CIDR非重複、両方向route、DNS要件 | route追加の所有者、接続数増加時の移行条件 |
-| TGW | attachment、TGW route table association/propagation、VPC route | attachment状態、両側TGW route、VPC subnet route | 中央route変更手順、分離境界、障害責任者 |
-| PrivateLink | provider NLB/Endpoint Service、許可principal、consumer Interface Endpoint | acceptance、endpoint DNS、両側SG、target health | consumer追加・削除、承認、容量と料金 |
-| Direct Connect | 接続/VIF、BGP、VGWまたはDXGW/TGW経路 | 双方向prefix、DNS、冗長経路の実切替 | 回線/BGP監視、定期failover試験、障害時のVPN等 |
-
-各方式の具体的な順序と切り分けは[VPCネットワーク文書](docs/aws-vpc-networking.md)を参照。
-
-## 3. 判断の骨格
-
-```text
-ネットワーク同士をつなぐ
-  VPC Peering / Transit Gateway
-  相手VPCへPrivate IPで到達できる道を通す
-
-サービスだけ公開する
-  PrivateLink
-  相手VPC全体への道は通さず、特定サービスの入口だけ出す
-
-サービス接続基盤を使う
-  VPC Lattice
-  サービス同士の接続とIAM認可を基盤側へ寄せる
-
-同じネットワークを共有する
-  Shared VPC
-  中央アカウントのSubnetを複数アカウントで使う
-
-オンプレミスとつなぐ
-  Direct Connect / VPN
-  ルータ間にPrivate IPの道を作る。DXは物理回線、VPNは暗号化トンネル
-
-AWSサービスへPrivateに届く
-  Interface Endpoint / Gateway Endpoint
-  VPC内、またはDX/VPNの先に、サービスへの入口を作る
-```
-
-## 4. 注意
-
-- 料金はリージョン、時期、契約、割引で変わる。金額を使う前にAWS公式料金ページで再確認する。
-- 会社に既存のTransit Gateway、Shared VPC、CIDR管理、出口制御がある場合は、それが技術選択より先に効く。
-- ネットワーク到達性と、呼び出し元の認証・認可は別問題。SGやPrivateLinkを通ったことは、workload identityを証明しない。
-- 新しい話題は、まず壁打ちで本質を整理してから文書へ入れる。文書へ入れる場合は、全体図、章立て、READMEの入口も合わせて更新する。
+This repository is public to support GitHub Pages. Review every change for secrets, customer information, internal hostnames, private addresses, and operational details before pushing.

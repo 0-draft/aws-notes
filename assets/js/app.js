@@ -1,5 +1,6 @@
 (() => {
   const locale = document.body.dataset.locale === "ja" ? "ja" : "en";
+  const siteRoot = new URL(document.querySelector('link[rel="stylesheet"]').href).pathname.split("/assets/")[0];
   const noteCards = [...document.querySelectorAll(".note-card")];
   const search = document.querySelector("#note-search");
   const category = document.querySelector("#note-category");
@@ -95,8 +96,8 @@
     const left = nodeWidth / 2 + 30;
     const right = 960 - nodeWidth / 2 - 30;
     const step = count === 1 ? 0 : (right - left) / (count - 1);
-    const y = 172;
-    const nodeHeight = 84;
+    const y = 145;
+    const nodeHeight = 104;
 
     const regions = model.borders.length === 3
       ? (count === 4
@@ -129,7 +130,7 @@
         const nextX = left + step * (index + 1) - nodeWidth / 2;
         diagram.append(svgElement("line", {
           x1: x + nodeWidth,
-          y1: y + nodeHeight / 2,
+        y1: y + nodeHeight / 2,
           x2: nextX - 5,
           y2: y + nodeHeight / 2,
           stroke: "#526477",
@@ -138,8 +139,6 @@
         }));
       }
       diagram.append(svgElement("rect", { x, y, width: nodeWidth, height: nodeHeight, rx: 9, fill: "white", stroke: model.colors[index], "stroke-width": 2 }));
-      diagram.append(svgElement("rect", { x, y, width: 8, height: nodeHeight, rx: 4, fill: model.colors[index] }));
-      diagram.append(svgElement("rect", { x: x + 17, y: y + 14, width: 38, height: 29, rx: 5, fill: model.colors[index] }));
       const iconText = label.includes("Transit") || label.includes("TGW") ? "TGW"
         : label.includes("Peering") ? "VPC"
           : label.includes("Endpoint") || label.includes("VPCE") ? "EP"
@@ -149,14 +148,36 @@
                   : label.includes("Direct Connect") ? "DX"
                     : label.includes("worker") || label.includes("Application") || label.includes("API") ? "APP"
                       : "VPC";
-      diagram.append(svgElement("text", { x: x + 36, y: y + 33, fill: "white", "font-size": 10, "font-weight": 800, "text-anchor": "middle" }, iconText));
+      const iconFile = label.includes("Transit") || label.includes("TGW") ? "Arch_AWS-Transit-Gateway_48.svg"
+        : label.includes("PrivateLink") || label.includes("Endpoint") || label.includes("VPCE") ? "Arch_AWS-PrivateLink_48.svg"
+          : label.includes("NLB") || label.includes("ALB") ? "Arch_Elastic-Load-Balancing_48.svg"
+            : label.includes("S3") ? "Arch_Amazon-Simple-Storage-Service_48.svg"
+              : label.includes("Direct Connect") || label === "DX" ? "Arch_AWS-Direct-Connect_48.svg"
+                : label.includes("worker") || label.includes("Task") ? "Arch_AWS-Fargate_48.svg"
+                  : label.includes("API") ? "Arch_Amazon-Elastic-Container-Service_48.svg"
+                    : label.includes("VPC") || label.includes("Peering") ? "Arch_Amazon-Virtual-Private-Cloud_48.svg"
+                      : null;
+      if (iconFile) {
+        diagram.append(svgElement("image", {
+          x: x + (nodeWidth - 42) / 2,
+          y: y + 5,
+          width: 42,
+          height: 42,
+          href: `${siteRoot}/docs/assets/aws-icons/${iconFile}`,
+          "aria-hidden": "true",
+        }));
+      } else {
+        diagram.append(svgElement("rect", { x: x + (nodeWidth - 42) / 2, y: y + 6, width: 42, height: 42, rx: 7, fill: model.colors[index] }));
+        diagram.append(svgElement("text", { x: x + nodeWidth / 2, y: y + 32, fill: "white", "font-size": 10, "font-weight": 800, "text-anchor": "middle" }, iconText));
+      }
       const parts = label.length > 17 ? [label.slice(0, Math.ceil(label.length / 2)), label.slice(Math.ceil(label.length / 2))] : [label];
       parts.forEach((part, line) => diagram.append(svgElement("text", {
-        x: x + 19,
-        y: y + 59 + line * 15,
+        x: x + nodeWidth / 2,
+        y: y + 65 + line * 14,
         fill: "#182230",
-        "font-size": 12,
+        "font-size": 11,
         "font-weight": 700,
+        "text-anchor": "middle",
       }, part)));
     });
 
@@ -208,7 +229,7 @@
     document.querySelector("#result-summary").textContent = model.summary;
     document.querySelector("#result-note").textContent = model.note;
     const base = document.querySelector("#result-link").href.split("/docs/")[0];
-    document.querySelector("#result-link").href = `${base}/docs/${locale === "ja" ? "" : "en/"}${model.href}`;
+    document.querySelector("#result-link").href = `${base}/docs/${locale === "ja" ? "ja/" : ""}${model.href}`;
     drawDiagram(model);
   };
 

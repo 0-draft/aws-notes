@@ -1,91 +1,62 @@
 ---
 layout: default
-title: IAM RoleとPolicy
-permalink: /ja/docs/iam-role-and-policy.html
-lang: ja
-en_url: /docs/en/iam-role-and-policy.html
+title: IAM Roles and Policies
+permalink: /docs/iam-role-and-policy.html
+lang: en
+ja_url: /ja/docs/iam-role-and-policy.html
 ---
 
-# IAM RoleとPolicy
+# IAM Roles and Policies
 
-この文書では、Roleを引き受ける条件、引き受けた後の権限、resource側の許可を分けて考える。
+This note separates the conditions for assuming a role, the permissions available after assumption, and permissions attached to the target resource.
 
-## 0. 一行で思い出す
-
-> **Roleは一時的に名乗れる身分。Trust Policyは名乗ってよい条件、Permissions Policyは名乗った後にできること。**
+> **A role is an identity that can be assumed temporarily. Its trust policy controls who may assume it; its permissions policies define what the resulting session can do.**
 
 ```text
-Trust Policy        Roleに入れるか
-iam:PassRole        誰が、そのRoleをAWSサービスへ渡せるか
-Permissions Policy  入った主体が何をできるか
+Trust policy        May this principal assume the role?
+iam:PassRole        May this principal pass the role to an AWS service?
+Permissions policy  What may the assumed role do?
 ```
 
-### 図で見る全体像
+<figure><img src="{{ '/docs/assets/iam-role-flow.svg' | relative_url }}" alt="IAM role trust and permission flow"><figcaption>Passing a role and assuming it are separate authorization checks.</figcaption></figure>
 
-<figure><img src="{{ '/docs/assets/iam-role-flow.svg' | relative_url }}" alt="IAM role trust and permission flow"><figcaption>Service boundaries and request flow.</figcaption></figure>
+## Contents
 
-### 章立て
-
-```text
-0. 一行と全体図
-1. RoleとPolicyの本質
-2. Trust PolicyとAssumeRole
-3. Identity-based PolicyとResource-based Policy
-4. ECS Task Roleとecs-tasks.amazonaws.com
+1. Role and policy fundamentals
+2. Trust policies and AssumeRole
+3. Identity and resource policies
+4. ECS task roles
 5. iam:PassRole
-6. Confused deputyとSourceAccount / SourceArn
-7. Workload identityとの差
-8. よくある誤解
-9. 公式ドキュメント
-```
+6. Confused deputy protections
+7. Workload identity
+8. Common misconceptions
+9. Official documentation
 
----
+## 1. Role and policy fundamentals
 
-## 1. RoleとPolicyの本質
-
-IAM Roleは、長期credentialを持つIAM Userとは違い、ECS Task、EC2、Lambda、GitHub Actions、別アカウントの利用者などが一時的に引き受ける身分である。
-
-Policyは、その身分に関する許可条件を書いたJSONである。ただし、Policyと一口に言っても置き場所と役割が違う。
+Unlike a long-lived IAM user, an IAM role is a temporary identity assumed by an ECS task, EC2 instance, Lambda function, GitHub Actions workflow, or principal in another account. Policies are JSON documents describing permissions, but their attachment point and purpose differ.
 
 ```text
-IAM Role
-  ├─ Trust Policy
-  │    誰がこのRoleを名乗れるか
-  │
-  └─ Permissions Policy
-       名乗った後に何ができるか
+IAM role
+  ├─ Trust policy        Who can assume this role?
+  └─ Permissions policy  What can an assumed session do?
 
-S3 Bucket / SQS Queueなど
-  └─ Resource-based Policy
-       このresourceを誰が触れるか
+S3 bucket / SQS queue
+  └─ Resource policy     Which principals does this resource accept?
 ```
 
-判定の基本は次である。
+At a basic level, an explicit deny rejects a request, and a request with no applicable allow is rejected. An allow can grant access only when no applicable deny blocks it. Real evaluation may also involve a permissions boundary, service control policy (SCP), session policy, VPC endpoint policy, and service-specific rules. First keep the trust decision separate from the post-assumption permission decision.
+
+## 2. Trust policies and AssumeRole
+
+A trust policy is not the `AssumeRole` API. It is the policy that determines whether an assumption request is allowed.
 
 ```text
-明示Denyがある      → 拒否
-Allowがない         → 拒否
-AllowがありDenyなし → 許可
+Principal ── sts:AssumeRole ──▶ IAM role
+                                  └─ trust policy decides whether to allow
 ```
 
-実際の評価では、Permissions Boundary、SCP、Session Policy、VPC Endpoint Policyなども重なることがある。まず押さえるべきなのは、Trust PolicyとPermissions Policyが別の入口だということである。
-
----
-
-## 2. Trust PolicyとAssumeRole
-
-Trust PolicyはAssumeRoleそのものではない。**AssumeRoleしてよいかを決めるルール**である。
-
-```text
-主体
-  │ sts:AssumeRole
-  ▼
-IAM Role
-  └─ Trust Policy
-       この主体は、このRoleを名乗ってよいか
-```
-
-Trust Policyの中には、通常こう書かれている。
+A typical ECS trust statement is:
 
 ```json
 {
@@ -95,110 +66,61 @@ Trust Policyの中には、通常こう書かれている。
 }
 ```
 
-つまり、Trust Policyは「AssumeRoleの許可条件」と覚えればよい。
+The STS operation varies with the authentication method:
 
-入口の証明方法によってAPI名は変わる。
+| Operation | Use |
+| --- | --- |
+| `sts:AssumeRole` | An AWS principal or service assumes a role |
+| `sts:AssumeRoleWithWebIdentity` | A caller presents an external OIDC identity token |
+| `sts:AssumeRoleWithSAML` | A caller presents a SAML assertion |
 
-```text
-sts:AssumeRole
-  AWS内の主体やAWSサービスがRoleを引き受ける
+If the trust policy and any required caller permissions allow the request, STS issues temporary credentials. The trust statement is the entry condition, not the permissions available after entry.
 
-sts:AssumeRoleWithWebIdentity
-  外部IdPのOIDC ID Tokenを持ち込んでRoleを引き受ける
+## 3. Identity-based and resource-based policies
 
-sts:AssumeRoleWithSAML
-  SAML assertionを持ち込んでRoleを引き受ける
-```
+An identity-based policy is attached to a role or user and describes what that identity may do. A resource-based policy is attached to a resource such as an S3 bucket or SQS queue and describes which principals the resource accepts. They are separate policies and are evaluated together for a request.
 
-どれも、Trust Policyを通ればSTSが一時credentialを発行する。
+Within one account, an allow from an identity-based or resource-based policy can grant access in many cases, subject to the principal and service-specific evaluation rules and any guardrails. Cross-account requests generally require authorization from both the caller’s side and the resource-owning side. Explicit deny takes precedence. Do not assume that every service applies the same simplified union rule.
 
----
-
-## 3. Identity-based PolicyとResource-based Policy
-
-Resource-based Policyは、Permissions Policyの中に入っているわけではない。別々に置かれ、APIを呼ぶときに両方見られる。
+The trust policy is technically a resource-based policy attached to an IAM role. Its question is specifically who can call the role assumption operation.
 
 ```text
-Identity-based Policy
-  RoleやUserに付ける
-  「この主体は何ができるか」
-
-Resource-based Policy
-  S3 bucketやSQS queueなどに付ける
-  「このresourceを誰が触れるか」
+Trust policy              Can this principal enter the role?
+Identity-based policy     What may the assumed principal do?
+Resource-based policy     Which principals does this resource accept?
 ```
 
-同じアカウント内では、Identity-based PolicyかResource-based PolicyのどちらかでAllowされていれば通ることが多い。別アカウントでは、原則として呼ぶ側と呼ばれる側の両方でAllowが必要になる。
+## 4. ECS task role and `ecs-tasks.amazonaws.com`
 
-Trust Policyは技術的にはResource-based Policyの一種で、IAM Roleというresourceに対して「誰がAssumeRoleできるか」を書いている。
-
-一言で分けると次になる。
+`ecs-tasks.amazonaws.com` is an AWS service principal, not a DNS hostname that an application contacts. In a trust policy it means ECS tasks may assume the role under the task-role mechanism.
 
 ```text
-Trust Policy
-  Roleに入れるか
-
-Identity-based Policy
-  入った主体が何をできるか
-
-Resource-based Policy
-  resourceが誰を受け入れるか
+Task definition selects api-service-role
+        ↓
+ECS requests the role for the task
+        ↓
+Trust policy allows ecs-tasks.amazonaws.com
+        ↓
+STS issues temporary credentials
+        ↓
+Credentials are made available to the task
 ```
 
----
+ECS cannot assume arbitrary roles just because it is ECS. These conditions must align:
 
-## 4. ECS Task Roleとecs-tasks.amazonaws.com
+1. The role trust policy permits `ecs-tasks.amazonaws.com`.
+2. The task definition selects that role as its task role.
+3. The person or deployment system creating the task has the required ECS actions and `iam:PassRole` authorization.
 
-`ecs-tasks.amazonaws.com`は、ECSというAWSサービス自体の名前である。ドメインへアクセスするわけではない。
+ECS assumes the role on behalf of the configured task. The application uses the task role for AWS SDK calls. Keep these permissions separate from the task execution role, which ECS uses for startup actions such as image pulls and log delivery.
 
-```json
-"Principal": {
-  "Service": "ecs-tasks.amazonaws.com"
-}
-```
+The trust policy proves that the ECS task service principal is allowed to assume the role. By itself, it does not identify a particular task as an independently authenticated principal.
 
-これは「ECSサービスが、このRoleをAssumeRoleしてよい」という意味である。
+## 5. `iam:PassRole`
 
-```text
-Task Definition
-  Task Role = api-service-role
-        │
-        ▼
-ECS
-  「このTaskのためにapi-service-roleを名乗る」
-        │
-        ▼
-Trust Policy
-  Principalがecs-tasks.amazonaws.comなら許可
-        │
-        ▼
-STSが一時credentialを発行
-        │
-        ▼
-ECS Taskへcredentialを渡す
-```
+`iam:PassRole` controls whether a principal may attach or pass a role to an AWS service while creating or updating a resource. It does not itself assume the role or grant the caller the role’s permissions.
 
-ECSが勝手に何でもAssumeRoleできるわけではない。通るのは次が揃ったときだけである。
-
-```text
-1. RoleのTrust Policyがecs-tasks.amazonaws.comを許可している
-2. Task DefinitionがそのRoleをTask Roleとして指定している
-3. ECSを操作する人が、Task作成権限とiam:PassRoleを持っている
-```
-
-つまりECSは、アカウント内の誰かが「このRoleをこのTaskへ渡して」と指示したときに、その代理でAssumeRoleする。
-
-ここで証明されているのは、個々のTaskのidentityではない。Trust Policyが見ているのは「ECSが代理で名乗っているか」までである。
-
----
-
-## 5. iam:PassRole
-
-`iam:PassRole`は、誰がそのRoleをAWSサービスへ渡してよいかを決める権限である。
-
-同じアカウント内で`iam:PassRole`とECS Task作成権限を持つ人は、Trust Policyに`ecs-tasks.amazonaws.com`と書かれたRoleを自分のTaskへ付けられる。だからPassRoleはかなり強い権限である。
-
-絞る場合は、ResourceをRole ARNで限定し、渡す先も固定する。
+A principal with ECS task-creation permissions and broad `iam:PassRole` access may be able to launch a task with a powerful role. Scope the permission to specific role ARNs and, where supported, restrict the destination service:
 
 ```json
 {
@@ -213,36 +135,13 @@ ECSが勝手に何でもAssumeRoleできるわけではない。通るのは次�
 }
 ```
 
-一言で言うと、**ECSが万能なのではなく、PassRoleを持つ人がECSを踏み台にしてRoleを使える**。
+The security concern is not that ECS is all-powerful. A principal allowed to pass a role can use ECS as the mechanism for running a task with that role’s permissions.
 
----
+## 6. Confused deputy and source conditions
 
-## 6. Confused deputyとSourceAccount / SourceArn
+A confused deputy attack occurs when an unprivileged party tricks a more privileged service into acting on its behalf. If an ECS task role trusts only `ecs-tasks.amazonaws.com`, the trust policy recognizes ECS but does not state which account’s resources caused ECS to make the request.
 
-Confused deputyは、権限のない者が、より強い代理人をだまして動かす問題である。
-
-ECSの場合、Trust Policyが`ecs-tasks.amazonaws.com`だけを見ていると、「ECSであること」は分かっても、「誰のために動いているECSか」が分からない。
-
-```text
-被害者アカウント A
-  api-service-role
-  Trust Policy:
-    Principal = ecs-tasks.amazonaws.com
-    Action = sts:AssumeRole
-
-攻撃者アカウント B
-  ECSに「Aのapi-service-roleを使え」と指示する
-        │
-        ▼
-ECS
-  ecs-tasks.amazonaws.comとしてAssumeRoleする
-        │
-        ▼
-Trust Policy
-  「ECSだな。許可」
-```
-
-対策は、代理人の名前だけでなく、依頼元の文脈も条件に入れることである。
+Add request-context conditions such as `aws:SourceAccount` or `aws:SourceArn` where the service supports them. An account-scoped example is:
 
 ```json
 {
@@ -257,64 +156,54 @@ Trust Policy
 }
 ```
 
-これで「ECSであること」に加えて、「アカウント `111122223333` のために動いていること」まで要求できる。
+AWS recommends `aws:SourceAccount` or `aws:SourceArn` protections for ECS task roles. ECS currently does not support restricting this trust condition to a specific cluster ARN; the cluster portion uses a wildcard in the documented pattern. Confirm the current AWS documentation when writing the condition.
 
-AWS公式もECS Task Roleでは、`aws:SourceAccount`か`aws:SourceArn`を付けてconfused deputyを防ぐよう推奨している。
+Even with these conditions, the statement proves only that the request is from ECS for the specified account context, using a role passed by an authorized principal. It does not independently prove the identity of a specific task.
 
-ただしECSでは、`aws:SourceArn`で特定clusterだけに絞ることは現状できず、cluster部分はwildcardになる。
+## 7. Workload identity is a separate concern
 
-全部締めても証明できるのは次までである。
-
-```text
-このアカウントのECS経由で、
-PassRoleを許可された人が渡したRoleである
-```
-
-「このTaskである」までは行かない。
-
----
-
-## 7. Workload identityとの差
-
-IAM Roleとworkload identityは、担当が違う。
+An IAM role and workload identity answer different questions:
 
 ```text
-IAM Role
-  何ができるか
-
-Workload identity
-  どのworkloadが呼んだか
+IAM role          What AWS actions are allowed?
+Workload identity Which workload made this request?
 ```
 
-ECS Task credentialには`taskArn`の文脈が付くため、CloudTrailではどのTaskへ渡されたcredentialか追える。
+ECS task credentials carry task context, including the task ARN, which can be used to trace activity in CloudTrail. This provides useful after-the-fact context; it does not mean the role-assumption trust check authenticated an individual task as a distinct external workload identity.
 
-つまり、事後にどのTaskだったかは追える。ただしAssumeRoleの入口では、Taskそのもののidentityを証明しているわけではない。
+If service-to-service callers must prove a workload identity, a security group or PrivateLink connection is not sufficient. Consider a deliberate identity mechanism such as mTLS or a workload identity system such as SPIFFE, and define issuance, audience, rotation, and authorization rules.
 
-サービス間でも呼び出し元の証明が必要なら、SGやPrivateLinkでは足りず、mTLS、Athenz、SPIFFE、WIMSEなどのworkload identityが別に必要になる。
+AWS also documents `sts:GetWebIdentityToken` as a preview capability for issuing a JWT-SVID. This is different from the common flow where STS consumes an external web identity token. Check current availability and constraints before relying on the preview feature.
 
----
+## 8. Review checklist
 
-## 8. よくある誤解
+1. Identify the caller and the role it intends to assume.
+2. Check the role trust policy and its source, audience, external-ID, or principal conditions.
+3. Check identity policies, resource policies, session policies, permissions boundaries, SCPs, and endpoint policies that apply to the request.
+4. Scope `iam:PassRole` to intended role ARNs and destination services.
+5. In ECS, separate execution-role operations from task-role application permissions.
+6. Test the actual API request and inspect CloudTrail principal and session context.
+7. If a request needs proof of a specific workload, define workload identity separately from AWS permission scope.
 
-### 8.1 Trust Policy = AssumeRole
+## 9. Common misconceptions
 
-違う。AssumeRoleは操作、Trust Policyはその操作を許可するかどうかの判定条件である。
+### 9.1 “The trust policy is AssumeRole.”
 
-### 8.2 Resource-based PolicyはPermissions Policyの中にある
+No. `AssumeRole` is an operation. The trust policy is a condition evaluated to decide whether that operation is allowed.
 
-違う。Resource-based Policyはresource側に別に置かれ、API呼び出し時にIdentity-based Policyと合わせて評価される。
+### 9.2 “A resource policy is inside a permissions policy.”
 
-### 8.3 ECSは何でもAssumeRoleできる
+No. The resource policy is attached separately to the resource and evaluated with the identity-based policy for the API request.
 
-違う。Trust Policy、Task Definition、操作者のPassRoleが揃ったときに、ECSが代理でAssumeRoleする。
+### 9.3 “ECS can assume any attached role.”
 
-### 8.4 Task Roleを分ければworkload identityになる
+No. The trust policy, selected task role, and deployer’s `iam:PassRole` and task-creation permissions must all permit the configuration.
 
-ならない。Roleをサービス単位で分けることは権限を絞るうえで有効だが、Trust Policyが証明するのはECS経由であることまでで、個々のTaskのidentityではない。
+### 9.4 “Separate task roles create workload identity.”
 
----
+No. Per-service roles reduce permissions. They do not, by themselves, make the trust policy prove which individual task called an external service.
 
-## 9. 公式ドキュメント
+## 10. Official documentation
 
 - [Amazon ECS task IAM role](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html)
 - [The confused deputy problem](https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html)

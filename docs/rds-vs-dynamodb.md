@@ -1,153 +1,79 @@
 ---
 layout: default
-title: RDS vs DynamoDB
-permalink: /ja/docs/rds-vs-dynamodb.html
-lang: ja
-en_url: /docs/en/rds-vs-dynamodb.html
+title: RDS and DynamoDB
+permalink: /docs/rds-vs-dynamodb.html
+lang: en
+ja_url: /ja/docs/rds-vs-dynamodb.html
 ---
 
-# RDS vs DynamoDB
+# RDS and DynamoDB
 
-最終確認: 2026-12-19
+Last reviewed: 2026-12-19
 
-この文書では、データモデル、問い合わせ方、整合性、運用負荷を要件に照らし、RDSとDynamoDBのどちらを選ぶか判断する。
+Choose between RDS and DynamoDB by comparing the data model, query patterns, consistency requirements, and operating responsibility.
 
-## 0. 一行で思い出す
+> **RDS lets you ask relational questions later with SQL. DynamoDB asks you to design the questions first and retrieve items by key.**
 
-> **RDSは「関係を後からSQLで聞けるDB」。  
-> DynamoDBは「聞き方を先に決めて、keyで高速に引くDB」。**
+This is more than SQL versus NoSQL. Both systems follow indexes and keys. The difference is who chooses the access path. With RDS, the application declares a result in SQL and the database optimizer selects indexes and joins. With DynamoDB, the application selects keys that encode the access pattern in the physical data layout.
 
-もう少し正確に言うと、違いは単なるSQL vs NoSQLではない。
+“Design the questions first” means listing what screens and APIs will ask, then choosing keys to serve those requests. Think of keys as the arrangement of shelves. In RDS, orders can be stored relationally and a status index can be added for a new query. In DynamoDB, a shelf organized by user makes that user’s orders easy to retrieve; finding every unshipped order may require a new GSI or an expensive scan.
 
-```text
-RDS
-  DB側にSQLを処理するquery engineがある
-  join、集計、条件検索、制約をDB側でやってくれる
-  その代わり、処理は基本的にDB instanceのCPUと接続数に集まる
+| Dimension | RDS | DynamoDB |
+| --- | --- | --- |
+| Underlying service | AWS manages engines such as PostgreSQL and MySQL | AWS-managed distributed key-value and document database |
+| Data model | Tables, rows, columns, foreign keys | Tables, items, attributes |
+| Queries | SQL joins, aggregation, and conditions | Query centered on a partition key |
+| Design order | Normalize entities and relationships | Design keys from access patterns |
+| Scaling | Larger instances and read replicas | Horizontal distribution across partitions |
+| Transactions | SQL transactions, constraints, and joins | Item transactions with service limits |
+| Operating unit | Instance, storage, and connections | Tables, capacity, and indexes |
+| Main billing shape | Instance time plus storage | Requests or capacity plus storage and indexes |
+| Strong fit | Evolving queries and relationships | Known key-based requests at high scale |
 
-DynamoDB
-  keyでitemを引くのが中心
-  複雑な処理はアプリ側か、書き込み時の複製でやる
-  その代わり、keyごとにpartitionへ分散して大量trafficを捌ける
-```
+<figure><img src="{{ '/docs/assets/data-choice.svg' | relative_url }}" alt="RDS and DynamoDB access patterns"><figcaption>RDS lets the database choose a SQL plan; DynamoDB keys encode the planned access pattern.</figcaption></figure>
 
-本質的にはどちらもindexやkeyをたどってデータを取っている。違うのは、**探し方を誰が決めるか**である。
+## 0.1 How Redis differs
 
-- RDSでは、欲しい結果をSQLで宣言し、どのindexを使うか、joinをどう実行するかはDBのoptimizerが決める。
-- DynamoDBでは、探し方までアプリ側が指定する。keyの並び自体が、探し方を埋め込んだ物理配置になる。
+DynamoDB resembles Redis in that both can retrieve data by key, but they fill different roles.
 
-「聞き方を先に決める」とは、画面やAPIがDBへ何を聞くかを先に列挙し、その質問専用のkey、つまり**棚の並び方を先に決める**という意味である。
+| Redis | DynamoDB |
+| --- | --- |
+| Fast shared memory for cache, session, counter, lock, queue, or ranking | Persistent shared key-value or document data, including authoritative records |
+| Useful when data can be regenerated or is short-lived | Useful when data must survive and be shared across hosts |
+| Strong operations for data structures such as sorted sets and lists | Managed TTL, backups, replication, and horizontal scaling |
+| Very low latency; memory is a primary cost | Higher latency than Redis, with request and storage charges |
 
-注文書で考えると分かりやすい。RDSは注文書を1か所に置き、後から `status` などの索引を足して聞き方を増やしやすい。DynamoDBで「userごとの棚」に並べた場合、「userの注文一覧」は速いが、「未発送の注文全部」はその棚では一気に取れない。Scanするか、`status` 用の別の棚であるGSIを用意する必要がある。
+RDS stores persistent relational data shared across hosts. It can add query patterns later through SQL and indexes.
 
-| 観点 | RDS | DynamoDB |
-|---|---|---|
-| 実体 | PostgreSQL、MySQLなどをAWSが運用する | AWS独自の分散key-value / document DB |
-| データモデル | table、row、column、外部キー | table、item、attribute |
-| 問い合わせ | SQLでjoin、集計、条件検索 | partition keyを中心にQuery |
-| 設計順序 | entityと関係を正規化する | access patternからkeyを設計する |
-| scale | instanceを大きくする、read replicaを足す | partitionへ分散して水平scale |
-| transaction | SQL transaction、制約、joinと一体 | item間transactionはあるが制約付き |
-| 運用単位 | DB instance、storage、connection | table、capacity、index |
-| 課金感 | instance時間 + storage | request / capacity + storage + index |
-| 向く問い | 後から増える、複雑、関係をたどる | 事前に決まった、keyで引く、大量 |
+Token revocation illustrates the difference. A record such as `token ID → revoked / expires_at` must not disappear before the token expires, because absence might mean “not revoked.” It is a key lookup and can expire after its lifetime, which fits DynamoDB. A session can use Redis if eviction only forces users to sign in again; DynamoDB can serve as a persistent source of truth shared by any number of ECS tasks. For a simple disposable cache, DynamoDB can be heavier than needed.
 
-### 図で見る全体像
+## Contents
 
-<figure><img src="{{ '/docs/assets/data-choice.svg' | relative_url }}" alt="RDS and DynamoDB access patterns"><figcaption>Service boundaries and request flow.</figcaption></figure>
+0. Data-model overview
+1. Amazon RDS
+2. DynamoDB
+3. The design order is reversed
+4. Examples
+5. Cost behavior
+6. Operations
+7. Decision checklist
+8. Common misconceptions
+9. Official documentation
 
-RDSは「データを正しく置いて、聞き方は後から考える」。DynamoDBは「聞き方を先に決めて、その質問に合う棚へ置く」。
+## 1. Amazon RDS
 
-### 0.1 Redisとの違い
+Amazon Relational Database Service manages established relational engines, including PostgreSQL, MySQL, MariaDB, Oracle, SQL Server, and Db2. Aurora has a similar console and operational experience but different storage and replication internals; treat it as a separate variant when those differences matter.
 
-DynamoDBはkeyで引く点ではRedisっぽいが、役割は違う。
+AWS can handle instance provisioning, operating-system and engine patching, automated backups, snapshots, Multi-AZ failover, monitoring foundations, and some storage expansion. The application team still owns schema and index design, SQL performance, transaction boundaries, connection limits, parameter tuning, slow-query investigation, and data correctness.
 
-```text
-Redis
-  他ホストと共有したい高速なメモリ
-  cache、session、counter、lock、queue、ranking
-  消えても再生成できる、または短命でよいデータ向き
-  Sorted SetやListなどのdata structure操作が強い
+RDS reduces server administration; it does not remove database design or SQL operations.
 
-DynamoDB
-  他ホストと共有したい永続的なkey-value
-  消えたら困るデータの正本にもできる
-  TTL、backup、replication、水平scaleがある
-  Redisほど低latencyではなく、data structure操作も弱い
-
-RDS
-  他ホストと共有したい永続的な関係データ
-  消えたら困る
-  聞き方はSQLで後から増やせる
-```
-
-たとえばtoken revocationは、`token ID -> revoked / expires_at` という形で、消えたら「失効していない」ことになって困る。一方で聞き方はtoken IDで引くだけで、期限が来たらTTLで消せる。ここがDynamoDB向きである。
-
-sessionも、Redisなら高速だが消えたら再ログインで済む場合に向く。DynamoDBなら正本として残しつつ、ECS Taskが何台増えても同じsessionを引ける。
-
-逆に、ただcacheしたいだけならDynamoDBは少し重い。latencyもRedisより大きく、読み書き課金もかかる。
-
----
-
-### 章立て
-
-```text
-0 全体像と一行
-1 RDSとは何か
-2 DynamoDBとは何か
-3 設計の順序が逆
-4 例で比べる
-5 コストの出方
-6 運用で見るもの
-7 判断チェックリスト
-8 よくある誤解
-9 公式ドキュメント
-```
-
-## 1. RDSとは何か
-
-RDSはRelational Database Serviceの略で、既存のRDBMS engineをAWSがmanagedに運用するサービスである。
-
-代表的なengine:
-
-- PostgreSQL
-- MySQL
-- MariaDB
-- Oracle
-- SQL Server
-- Db2
-
-AuroraはRDS系の画面や運用に近いが、storageとreplicationの仕組みが通常RDSとは異なる別系統として扱う方がよい。
-
-RDSでAWSが肩代わりする主なもの:
-
-- DB instanceのprovisioning
-- OSとDB engineのpatch
-- automated backup
-- snapshot
-- Multi-AZ failover
-- monitoringの土台
-- storage拡張の一部
-
-自分たちに残るもの:
-
-- schema設計
-- index設計
-- SQLの性能
-- transaction境界
-- connection数
-- parameter tuning
-- queryが遅い理由の調査
-- データそのものの正しさ
-
-つまりRDSは「DB運用を全部消す」ものではなく、「サーバ運用を減らして、DB設計とSQLは残す」ものである。
-
-### 1.1 RDSのデータモデル
+### 1.1 Relational data model
 
 ```text
 users
   id | name | email
-  1  | ted  | ted@example.com
+  1  | Ted  | ted@example.com
 
 orders
   id | user_id | total | created_at
@@ -159,7 +85,7 @@ order_items
   10       | 100        | 2
 ```
 
-関係は外部キーやjoinで後からたどれる。
+Relationships can be followed later with foreign keys and joins. For example:
 
 ```sql
 SELECT u.name, SUM(o.total)
@@ -170,568 +96,320 @@ GROUP BY u.name
 ORDER BY SUM(o.total) DESC;
 ```
 
-この「後から聞き方を増やせる」柔軟さがRDSの強さである。
+The ability to add a new question later is one of RDS’s strengths.
 
-### 1.2 RDSのscale
+### 1.2 Scaling RDS
 
-基本はvertical scaleである。
-
-```text
-小さいinstance
-  → CPU、memory、IOPSが足りない
-  → 大きいinstanceへ変更
-```
-
-読み取りが多い場合はread replicaを足す。
+RDS commonly scales vertically by moving to a larger instance when CPU, memory, or IOPS become insufficient. Read-heavy systems can add read replicas:
 
 ```text
-書き込み → Primary
-読み取り → Read Replica A
-読み取り → Read Replica B
+Writes  → primary
+Reads   → read replica A
+Reads   → read replica B
 ```
 
-Read Replicaは非同期replicationなので、書いた直後のデータがまだ見えない場合がある。
-
-Multi-AZ standbyは可用性のための同期replicaで、通常は読み取りtrafficを受けない。
+Read replicas replicate asynchronously, so a recent write may not yet be visible. A traditional Multi-AZ DB instance’s standby is a synchronous failover target and does not ordinarily serve read traffic. These are different roles:
 
 ```text
-Primary       書き込み・読み取りを受ける
-Standby       failover用。通常は読めない
-Read Replica  読み取りを受ける。非同期で遅れる場合がある
+Primary       Reads and writes
+Standby       Failover; not normally readable
+Read replica  Read scaling; may lag behind the primary
 ```
 
-この3つを混ぜると設計を間違える。
+Multi-AZ DB clusters have a different topology and can include readable instances. Confirm which RDS deployment model is in use before describing its standby/read behavior.
 
-### 1.3 RDSの接続
+### 1.3 Connecting to RDS
 
-RDSはVPC内のresourceとして置き、Private IPとportで接続する。
+An RDS database is usually placed in a VPC and reached through its endpoint DNS name and private address:
 
 ```text
-アプリ
-  → RDS endpoint DNS
-  → Private IP:5432 / 3306
-  → Security Group
-  → DB instance
+Application → RDS endpoint DNS → private IP:5432 / 3306
+            → security group → database instance
 ```
 
-別VPCから接続するなら、Peering、TGW、PrivateLinkなどのネットワーク設計が関係する。ただし通常のRDS instanceをPrivateLinkのEndpoint Serviceとして直接公開する形ではないため、ネットワーク到達性をどう作るか別に考える。
+Access from another VPC requires a network design such as peering, Transit Gateway, or a supported proxy/service pattern. A standard RDS DB instance is not directly published as a PrivateLink endpoint service; establish network reachability separately.
 
-connectionは有限資源である。アプリinstanceやPodが増えるとconnectionも増えるため、poolingやRDS Proxyを検討する場合がある。
+Connections are finite. As application instances and pods increase, connection counts increase. Use pooling or consider RDS Proxy where the workload needs it.
 
-### 1.4 RDSが向いている場面
+### 1.4 When RDS fits
 
-- entity同士の関係が多い
-- join、集計、条件検索が後から増える
-- 外部キーやunique制約で整合性を守りたい
-- 複数tableをまたぐtransactionが中心
-- 管理画面、業務システム、課金、予約、在庫など
-- SQLで調査や集計をしたい
-- 既存のPostgreSQL / MySQL資産を移行したい
+- Entities have many relationships.
+- Joins, aggregation, and conditional queries are likely to evolve.
+- Foreign-key and uniqueness constraints protect correctness.
+- Transactions across multiple tables are central.
+- Administrative tools, billing, reservations, inventory, or business systems need flexible SQL queries.
+- Existing PostgreSQL or MySQL assets must be migrated.
 
-### 1.5 RDSの弱点
+### 1.5 RDS trade-offs
 
-- 書き込みは基本的にPrimary 1台へ集まる
-- instance上限を超えるとshardingなどアプリ側の工夫が要る
-- connection数が増えると詰まりやすい
-- 暇でもinstance料金がかかる
-- schema変更やindex追加が大きいtableでは重い
-- 地理分散したmulti-active書き込みは苦手
+- Writes usually converge on one primary instance.
+- Workloads beyond instance limits may need sharding or application changes.
+- Connection growth can cause saturation.
+- Instance charges continue during idle periods.
+- Schema changes and index builds can be expensive on large tables.
+- Geographically distributed active-active writes are difficult.
 
----
+## 2. DynamoDB
 
-## 2. DynamoDBとは何か
-
-DynamoDBはAWS独自のmanaged NoSQL databaseである。key-valueとしてもdocumentとしても使える。
-
-サーバ、instance、storage容量を自分で選ぶのではなく、tableを作ってitemを入れる。
+DynamoDB is AWS’s managed NoSQL database. It supports key-value and document data. Instead of selecting a server and storage capacity, create a table and put items into it.
 
 ```text
 Table: AppData
 
-Item
-  PK = USER#1
-  SK = PROFILE
-  name = ted
-  email = ted@example.com
+PK = USER#1, SK = PROFILE
+  name = Ted, email = ted@example.com
 
-Item
-  PK = USER#1
-  SK = ORDER#2026-12-19#10
+PK = USER#1, SK = ORDER#2026-12-19#10
   total = 3000
 
-Item
-  PK = USER#1
-  SK = ORDER#2026-12-20#11
+PK = USER#1, SK = ORDER#2026-12-20#11
   total = 5000
 ```
 
-同じtableへ異なる種類のitemを入れるsingle-table designもよく使われる。RDSのtable分割とは発想が逆に近い。
+Single-table designs can store different item types in one table. This reverses the instinct to create one relational table for each entity.
 
-### 2.1 Partition KeyとSort Key
+### 2.1 Partition key and sort key
 
-DynamoDBのprimary keyは次でできている。
-
-```text
-Partition Key（必須）
-  itemをどのpartitionへ置くか決める
-
-Sort Key（任意）
-  同じPartition Keyの中でitemを並べ、範囲検索する
-```
-
-Queryは原則としてPartition Keyを指定する。
+The partition key is required and determines the partition used for an item. An optional sort key orders items within that partition and supports range conditions.
 
 ```text
 PK = USER#1
 SK begins_with ORDER#
 ```
 
-これで「user 1の注文一覧」を高速に引ける。
+This makes “list user 1’s orders” a key-based query. A request such as “find the newest 100 orders with total ≥ 5000 across all users” needs an access pattern and index designed for it. DynamoDB is not a relational engine where arbitrary SQL joins can be added later.
 
-逆に、key設計にない聞き方は苦手である。
+### 2.2 Query and Scan
 
-```text
-全userの中で、totalが5000以上の注文を新しい順に100件
-```
+`Query` specifies a partition key and reads matching items in that key collection. It is the intended access path for a designed request. `Scan` reads across a table or index; filters are applied after items are read, so scans consume capacity and can be slow. Scans can still be useful for small tables, administration, migration, or analytics export, but avoid making them a normal API path.
 
-これを効率よくやるには、最初からそのaccess pattern用のindexを設計しておく必要がある。後からSQLでjoinして何とかするDBではない。
+### 2.3 Secondary indexes
 
-### 2.2 QueryとScan
+Use a secondary index to support a different key-based lookup.
 
-Query:
+| GSI | LSI |
+| --- | --- |
+| Can use a different partition and sort key from the base table | Uses the base table partition key and a different sort key |
+| Can be added or deleted after table creation | Must be created with the table |
+| Reads are eventually consistent | Strongly consistent reads are available |
+| Adds storage and write-capacity cost | Also adds storage and write cost |
 
-```text
-Partition Keyを指定して、該当partition内を読む
-速い。設計通りの読み方
-```
-
-Scan:
-
-```text
-table全体を読む
-遅い。容量も食う
-filterは読んだ後に適用される
-```
-
-Scanは小さいtable、管理作業、移行、分析用exportなどでは使えるが、通常のAPI処理で多用するものではない。
-
-### 2.3 Secondary Index
-
-別のkeyで引きたい場合はSecondary Indexを作る。
-
-Global Secondary Index（GSI）:
-
-- base tableとは違うPartition Key / Sort Keyを持てる
-- 後から追加・削除できる
-- 読み取りはeventually consistent
-- index分のstorageと書き込み容量がかかる
-
-Local Secondary Index（LSI）:
-
-- Partition Keyはbase tableと同じ
-- Sort Keyだけ変える
-- table作成時にしか作れない
-- strongly consistent readも可能
-
-indexは無料の検索機能ではない。書き込みのたびにindexも更新されるため、indexを増やすほど書き込みコストと遅延の管理が増える。
+An index is not a free search feature. Writes update indexes, so more indexes add cost and latency considerations.
 
 ### 2.4 Consistency
 
-DynamoDBの読み取りには2種類ある。
+DynamoDB reads can be eventually consistent or strongly consistent. Eventually consistent reads may not show a recent write immediately and use less read capacity. Strongly consistent reads return the latest committed value and consume more capacity. Strong reads are unavailable on GSIs.
 
-Eventually Consistent Read:
+Do not assume that reading from DynamoDB feels like reading from an RDS primary. Choose the consistency mode for each request.
 
-- 書いた直後の値がまだ見えない場合がある
-- 容量消費が少ない
-- 通常の読み取りでよく使う
+### 2.5 Transactions
 
-Strongly Consistent Read:
+DynamoDB supports ACID transactions. `TransactWriteItems` atomically applies multiple puts, updates, or deletes; `TransactGetItems` reads multiple items consistently. Their scope and feel differ from SQL transactions: item and capacity limits apply, there are no joins or foreign-key constraints, long-running transactions are not held, and conditional expressions are central to conflict handling.
 
-- 最新の確定済み値を読む
-- 容量消費が多い
-- GSIでは使えない
+“DynamoDB has no transactions” is outdated. “DynamoDB transactions are the same as RDS transactions” is also inaccurate.
 
-RDSのPrimaryへ読む感覚とは違う。DynamoDBでは「どの一貫性で読むか」をAPIごとに選ぶ。
+### 2.6 Scaling and hot partitions
 
-### 2.5 Transaction
-
-DynamoDBにもACID transactionはある。
+DynamoDB distributes data by partition-key values. Well-distributed keys can support high traffic and horizontal scaling. If one key receives most requests, it can become a hot partition even when the table has aggregate capacity available.
 
 ```text
-TransactWriteItems
-  複数itemのPut / Update / Deleteを原子的に行う
-
-TransactGetItems
-  複数itemを一貫して読む
+PK = STATUS#ACTIVE  → many requests concentrate on one key
+PK = USER#12345     → requests can distribute across users
 ```
 
-ただしRDSのtransactionとは範囲と感覚が違う。
+Many DynamoDB performance problems come from key distribution rather than a SQL execution plan.
 
-- 対象item数や容量に制約がある
-- joinはない
-- 外部キー制約はない
-- 長時間transactionを保持するものではない
-- 条件式で競合を防ぐ設計が中心になる
+### 2.7 Capacity modes
 
-「DynamoDBはtransactionできない」は古い理解である。ただし「RDSと同じtransactionができる」も違う。
+| On-demand | Provisioned |
+| --- | --- |
+| No explicit throughput setting | Reserve read and write capacity |
+| Charged based on requests | Can use Auto Scaling |
+| Useful when traffic is unknown or variable | Useful for steady, predictable traffic |
+| Often higher per-request cost | Over-provisioning wastes money; under-provisioning throttles |
 
-### 2.6 Scaleとhot partition
+RDS primarily buys instance hours. DynamoDB buys requests or reserved capacity.
 
-DynamoDBはPartition Keyの値でデータを分散する。keyが十分にばらけていれば、大量trafficでも水平scaleしやすい。
+### 2.8 Connecting to DynamoDB
 
-逆に、特定keyへアクセスが集中するとhot partitionになる。
+DynamoDB is accessed through an AWS HTTPS API, not a TCP connection to an instance in the VPC:
 
 ```text
-PK = STATUS#ACTIVE
-  全itemが同じpartitionへ寄る
-  悪い
-
-PK = USER#12345
-  userごとに分散する
-  よい
+Application → AWS SDK → DynamoDB API endpoint → IAM authorization
 ```
 
-DynamoDBの性能問題は、SQLの実行計画よりkey分布で起きることが多い。
+Use a gateway or interface VPC endpoint when traffic from a VPC must avoid the public internet path. Authentication is based primarily on IAM rather than database usernames and passwords. IAM policies can restrict access to tables and, with supported conditions, items.
 
-### 2.7 Capacity mode
+### 2.9 When DynamoDB fits
 
-On-Demand:
+- Access patterns are known in advance and can be expressed as key lookups.
+- Read and write traffic needs horizontal scaling.
+- Item-level reads and updates dominate.
+- Sessions, carts, game state, device state, or event histories are key based.
+- TTL, Streams, or Global Tables meet a concrete requirement.
+- The team wants to avoid server and connection-pool management.
 
-- throughputを指定しない
-- request量に応じて課金
-- trafficが読めない、変動が大きい場合向き
-- 単位requestあたりは割高になりやすい
+### 2.10 DynamoDB trade-offs
 
-Provisioned:
+- Adding unplanned search conditions later is difficult.
+- Joins and aggregation are not its strength.
+- Access patterns and key distribution must be designed early.
+- A poor key is difficult to repair after data grows.
+- Item size is limited to 400 KB.
+- Scans and large aggregations can be expensive.
+- Analytics often belongs in an export or analytics system.
+- TTL deletion is asynchronous and may take more than 48 hours. Enforce expiration in application logic whenever correctness or authorization depends on it; TTL is cleanup, not an access-control check.
 
-- read/write capacityを予約する
-- Auto Scalingと組み合わせる
-- trafficが安定していて予測できる場合向き
-- 予約しすぎると無駄、少なすぎるとthrottling
+## 3. The design order is reversed
 
-RDSがinstance時間を買うのに対し、DynamoDBはrequestまたはcapacityを買う。
+RDS commonly starts with entities and relationships, normalizes tables, defines constraints, adds SQL queries, and then adds indexes for slow queries.
 
-### 2.8 接続方法
+DynamoDB starts by listing access patterns, choosing keys, defining item shapes, designing any required GSIs, and accepting data duplication where it makes reads efficient.
 
-DynamoDBはVPC内instanceへTCP接続する形ではなく、AWS APIへHTTPSで接続する。
+RDS means “store the data correctly and add questions later.” DynamoDB means “define the questions first and store data to fit them.” Treating DynamoDB like RDS often leads to frequent scans.
 
-```text
-アプリ
-  → AWS SDK
-  → DynamoDB API endpoint
-  → IAM認証・認可
-```
+## 4. Examples
 
-VPC内からinternetを通さず使いたい場合は、Gateway EndpointまたはInterface Endpointを使う。
+### 4.1 Order management
 
-認証はDB user/passwordではなくIAMが中心になる。tableやitem条件までIAM policyで絞る設計も可能である。
-
-### 2.9 DynamoDBが向いている場面
-
-- keyで引くaccess patternが事前に決まっている
-- 大量の読み書きを水平scaleしたい
-- item単位の単純な取得・更新が多い
-- session、cart、game state、device state、event履歴
-- TTLで自動削除したい
-- Streamsで変更をLambdaなどへ流したい
-- Global Tablesで複数リージョンへ複製したい
-- サーバやconnection管理をしたくない
-
-### 2.10 DynamoDBの弱点
-
-- 後から複雑な検索条件を増やしにくい
-- joinと集計が苦手
-- access patternを先に洗い出す必要がある
-- key設計を間違えると後から直しにくい
-- item size上限は400 KB
-- Scanや大きな集計は高くつく
-- 分析用途にはexportして別基盤で見る方がよい場合が多い
-
----
-
-## 3. 設計の順序が逆
-
-RDS:
-
-```text
-1. entityを洗い出す
-2. tableへ正規化する
-3. 関係と制約を決める
-4. SQLで問い合わせる
-5. 遅いqueryへindexを足す
-```
-
-DynamoDB:
-
-```text
-1. access patternを洗い出す
-2. どのkeyで引くか決める
-3. itemの形を決める
-4. 必要ならGSIを設計する
-5. データの重複を許容して読み取りを速くする
-```
-
-RDSは「データを正しく置いて、聞き方は後から考える」。
-DynamoDBは「聞き方を先に決めて、それに合う形で置く」。
-
-ここを逆にすると、DynamoDBをRDSのつもりで使ってScan地獄になる。
-
----
-
-## 4. 例で比べる
-
-### 4.1 注文管理
-
-要件:
-
-- user、注文、商品、在庫、支払いが関係する
-- 管理画面で条件検索する
-- 月次集計する
-- 在庫と注文をtransactionで守る
-
-判断: RDSが素直。
-
-理由は、関係、集計、制約、後から増える検索が多いからである。
+When users, orders, products, inventory, and payments are related; administrators need conditional searches and monthly reports; and transactions must protect orders and stock, RDS is usually the straightforward fit. Relationships, aggregation, constraints, and new queries are common.
 
 ### 4.2 Session store
 
-要件:
+When requests look up a session ID, sessions expire, traffic is high, and no joins are needed, DynamoDB is a natural fit. Use the session ID as the partition key and TTL for cleanup. Application code must still reject an expired session because TTL deletion is asynchronous.
 
-- session IDで引く
-- 有効期限で消す
-- 大量アクセス
-- joinしない
+### 4.3 Audit log
 
-判断: DynamoDBが素直。
-
-Partition Keyをsession IDにし、TTLで削除する。
-
-### 4.3 監査ログ
-
-要件:
-
-- workload IDごとの履歴を新しい順に見る
-- 大量に書く
-- 古いものを消す
-- たまに横断検索する
-
-判断: 書き込みと通常参照はDynamoDB、横断分析はS3や分析基盤へexportする形が候補になる。
+For high write volume and chronological history per workload, DynamoDB can support the normal lookup. Export to S3 or an analytics service for occasional cross-workload searches:
 
 ```text
-PK = WORKLOAD#abc
-SK = 2026-12-19T16:00:00Z#event-id
-TTL = 90日後
+PK  = WORKLOAD#abc
+SK  = 2026-12-19T16:00:00Z#event-id
+TTL = 90 days after creation
 ```
 
-横断検索までDynamoDBのScanでやろうとすると苦しくなる。
+Using table scans for cross-cutting searches becomes difficult as volume grows.
 
-### 4.4 認証・認可の状態管理
+### 4.4 Authentication and authorization state
 
-認可policy、role、bindingのように関係と管理画面検索が多いものはRDSが合いやすい。
+Policies, roles, and bindings often have many relationships and administrative search needs, which can favor RDS. Token-revocation state, rate-limit counters, sessions, and device state are often key lookups with expiration, which can favor DynamoDB. Even within one identity system, choose based on the data’s access pattern.
 
-tokenの失効状態、rate limit counter、session、device stateのようにkeyで引いてTTLで消すものはDynamoDBが合いやすい。
+## 5. Cost behavior
 
-同じ認証基盤でも、データの性質で分ける。
+An RDS estimate includes instance hours, storage, IOPS, backups, read replicas or Multi-AZ capacity, and data transfer. An idle instance still costs money, so even a small test database has a baseline charge.
 
----
+A DynamoDB estimate includes read and write requests or provisioned capacity, storage, GSIs, Streams, backups, Global Tables, and data transfer. Low traffic can be inexpensive. Large items, frequent writes, extra GSIs, and scans can raise the bill.
 
-## 5. コストの出方
+Compare the workload, not a product label:
 
-RDS:
+- Is always-on instance capacity the main driver, or are requests?
+- What is the item size?
+- How many indexes are required?
+- What is the read/write ratio?
+- What availability and multi-Region replication are required?
+
+## 6. Operations
+
+Monitor RDS CPU, memory, storage, IOPS, connection count, slow queries, replica lag, lock waits, backup/restore tests, and engine upgrades. For DynamoDB, monitor consumed read/write capacity, throttling, hot keys, item size, GSI capacity and lag, scans, and delayed TTL deletion.
+
+RDS operations focus on instance health. DynamoDB operations focus on key distribution and capacity behavior.
+
+### 6.1 Why DynamoDB removes database-server operations
+
+“No server operations” means the application team does not manage a database-server box. AWS already operates a large distributed database fleet. When a table is created, AWS partitions and replicates data across Availability Zones and routes requests to the relevant partitions.
 
 ```text
-DB instance時間
-+ storage
-+ IOPS
-+ backup
-+ Read Replica / Multi-AZ standby
-+ data transfer
+Application → DynamoDB API → key selects partition → replicated storage
 ```
 
-暇でもinstance料金がかかる。小さい検証環境でも最低費用が出る。
+The caller sees an API instead of connecting to a particular DB server. AWS can add or split partitions as traffic grows. There is no instance class or application connection pool to tune.
 
-DynamoDB:
+RDS instead runs an established database engine such as PostgreSQL or MySQL as an instance or cluster:
 
 ```text
-read request / capacity
-+ write request / capacity
-+ storage
-+ GSI
-+ Streams / backup / Global Tables
-+ data transfer
+Application → connection → PostgreSQL on RDS → SQL processing → storage
 ```
 
-アクセスが少なければ安く済む場合がある。逆に、大きなitemを頻繁に読み書きしたり、GSIを増やしたり、Scanしたりすると高くなる。
-
-比較するときは「どっちが安いか」ではなく、次を見る。
-
-- 常時instanceを持つ費用が支配的か
-- request数が支配的か
-- item sizeはどれくらいか
-- indexはいくつ要るか
-- 読み取りと書き込みの比率はどうか
-- 可用性とリージョン複製はどこまで要るか
-
----
-
-## 6. 運用で見るもの
-
-RDSで見るもの:
-
-- CPU、memory、storage容量、IOPS
-- connection数
-- slow query
-- replication lag
-- lock待ち
-- backupとrestore試験
-- engine version upgrade
-
-DynamoDBで見るもの:
-
-- consumed read/write capacity
-- throttling
-- hot partition
-- item size
-- GSIの容量と遅延
-- Scanの有無
-- TTL削除の遅れ
-- Streamsの処理遅延
-
-RDSはinstanceの健康を見る。DynamoDBはkey分布とcapacityを見る。
-
-### 6.1 なぜDynamoDBはDBサーバ運用が要らなくなるのか
-
-「運用ゼロ」ではなく、**DBサーバという箱の面倒を見なくていい**という意味である。
-
-AWS側には最初から巨大な分散DBのfleetがある。DynamoDBでtableを作ると、AWSが裏側でデータをpartitionへ分け、複数AZへ複製し、requestを適切なpartitionへ振り分ける。
+AWS can manage the operating system and backups, but the team still selects instance CPU and memory and owns database behavior.
 
 ```text
-app
-  -> DynamoDB API
-       -> keyを見てpartitionを特定
-       -> 複製されたstorageから読む／書く
+RDS        Rent a database server; AWS assists with its operation.
+DynamoDB   Rent a database API; servers remain an AWS implementation detail.
 ```
 
-利用者から見えるのはAPIだけで、特定のDBサーバへ接続しているわけではない。trafficが増えたらAWSがpartitionを増やしたり分けたりする。だからinstance classも接続数も出てこない。
+The operational burden moves from server administration to data placement, access patterns, and traffic. Fargate has a similar trade-off: node patching and capacity operations disappear, while container design and cost management remain.
 
-RDSは、PostgreSQLやMySQLという既存DB engineを、利用者ごとのinstance/clusterとして動かす形に近い。
+## 7. Decision checklist
+
+RDS is likely to fit when several are true:
+
+- [ ] Joins are common.
+- [ ] Aggregation and conditional searches are likely to grow.
+- [ ] Foreign-key or uniqueness constraints are important.
+- [ ] Transactions across tables are central.
+- [ ] Administrators need flexible searches.
+- [ ] The team needs SQL for investigations.
+- [ ] The workload is migrating from an existing relational database.
+
+DynamoDB is likely to fit when several are true:
+
+- [ ] Access patterns can be listed before implementation.
+- [ ] Most reads use known keys.
+- [ ] Traffic needs horizontal scaling.
+- [ ] Updates are item based.
+- [ ] TTL, Streams, or Global Tables meet a real requirement.
+- [ ] The team wants to avoid connection management.
+- [ ] Request-based billing fits the traffic profile.
+
+When uncertain, RDS is often the safer starting point because it leaves more room to add query patterns. Choose DynamoDB because the access patterns are stable and key based, not simply because “NoSQL is faster.”
+
+Teams can set a default and exceptions rather than re-arguing each product:
 
 ```text
-app
-  -> 接続
-  -> RDS instance上のPostgreSQL
-       -> SQL処理
-       -> storage
+Default: RDS, because the team knows SQL and can add questions later.
+Exception: DynamoDB when access patterns are fixed and high traffic or TTL matters,
+           for example sessions, token revocation, or rate-limit counters.
 ```
 
-AWSがOSやbackupを面倒見ても、「このPostgreSQLを何CPU、何GB memoryで動かすか」は利用者の設計として残る。
+Team experience is a real design constraint: it affects who can review, operate, and repair the system. Using DynamoDB where its strengths matter is more effective than adopting it everywhere.
 
-```text
-RDS
-  DBサーバを借りる
-  AWSが管理を手伝う
+## 8. Common misconceptions
 
-DynamoDB
-  DBというAPIを借りる
-  サーバ群はAWSの内部実装
-```
+### 8.1 “DynamoDB has no schema, so no design is needed.”
 
-key中心で単純だからこそ、AWS側でpartition分散しやすく、サーバを見せない形にできた。運用が消えるのではなく、**箱の管理から、データの置き方とtrafficの管理へ移る**。
+No. Attributes are flexible, but key design is essential. Skipping it can leave scans as the only available access path.
 
-これはECS FargateでNode運用が消えるのと似ている。containerの設計やcost管理は残るが、Nodeのpatchやcapacityは持たなくていい。
+### 8.2 “DynamoDB can be made to work like RDS.”
 
----
+It can store separate user and order items and can add GSIs. But the more relational work the application asks DynamoDB to do, the more database work the application must implement. A join becomes multiple reads and application-side merging. An aggregate becomes reading items and summing them, or maintaining aggregate items during writes. Foreign-key checks become application logic.
 
-## 7. 判断チェックリスト
+RDS can also serve simple key lookups, but it retains its instance, connection, TTL, and operations model. The question is which system’s strengths make the application simpler.
 
-次に多く当てはまるならRDS:
+### 8.3 “RDS does not scale.”
 
-- [ ] joinが多い
-- [ ] 集計や条件検索が後から増える
-- [ ] 外部キーやunique制約が重要
-- [ ] 複数table transactionが中心
-- [ ] 管理画面で自由に検索したい
-- [ ] SQLで調査したい
-- [ ] 既存RDBMSから移行する
+RDS can use larger instances, read replicas, and caching. Its harder problem is unlimited horizontal distribution of writes.
 
-次に多く当てはまるならDynamoDB:
+### 8.4 “DynamoDB cannot do transactions.”
 
-- [ ] access patternが事前に列挙できる
-- [ ] keyで引く読み取りが中心
-- [ ] 大量trafficを水平scaleしたい
-- [ ] item単位の更新が多い
-- [ ] TTL、Streams、Global Tablesが欲しい
-- [ ] connection管理をしたくない
-- [ ] 使った分だけ払いたい
+It supports ACID transactions, within limits and with a different model from SQL transactions.
 
-迷ったら、まずRDSを疑う方が安全なことが多い。理由は、後から聞き方が増えたときにRDSの方が逃げ道が多いからである。
+### 8.5 “A Multi-AZ standby serves reads.”
 
-DynamoDBを選ぶ理由は「NoSQLだから速い」ではなく、「access patternが固定されていて、keyで引く形に落とせるから」である。
+A traditional single-standby Multi-AZ DB instance uses the standby for failover, not normal read traffic. Read replicas serve read scaling. Multi-AZ DB clusters are a separate topology with readable instances.
 
-チームで判断する場合は、個別の製品で毎回説得するより、デフォルトと例外条件を先に決める方が進めやすい。
+### 8.6 “DynamoDB is placed inside a VPC.”
 
-```text
-デフォルト
-  DB: RDS
-  理由: チームのSQL知見、後から聞き方を増やせる逃げ道
+DynamoDB is accessed as a regional AWS API. Use a VPC endpoint for a private network path from a VPC.
 
-例外
-  access patternが固定され、高trafficやTTLが効くならDynamoDB
-  session、token revocation、rate limit counterなど
-```
+### 8.7 “RDS is old and DynamoDB is new.”
 
-チームの知見は、障害時に誰が直せるか、レビューできるか、運用できるかまで含めた立派な設計条件である。DynamoDBが本当に効く場所だけ一点突破する方が、AWS推進としても強い。
+This is a choice between flexible relational queries and a key model designed for horizontal scale, not a ranking by age.
 
----
+## 9. Official documentation
 
-## 8. よくある誤解
-
-### 8.1 DynamoDBはschemaがないから設計不要
-
-違う。attributeは柔軟だが、key設計は厳密に必要である。設計をサボるとScanしかできなくなる。
-
-### 8.2 DynamoDBでもRDSっぽくできるのでは
-
-できる。user table、order tableのように分けて置くこともできるし、GSIを増やせばいろんな引き方も作れる。
-
-ただし、RDSっぽくするほど、**RDSがやってくれていた仕事をアプリ側でやる**ことになる。
-
-たとえば注文とuser名を一緒に出す場合、RDSならjoinで済む。DynamoDBなら、status用GSIで注文を取り、user_idを集め、userを別途まとめて取り、アプリ側でくっつける。
-
-集計も同じで、「今月の売上合計」はRDSなら `SUM(amount)`。DynamoDBなら対象itemを読んでアプリで足すか、書き込み時に集計itemを更新しておく。
-
-制約も違う。RDSは「存在しないuser_idの注文は入らない」をforeign keyで守れる。DynamoDBはアプリ側で確認するしかない。
-
-逆にRDSでDynamoDBっぽく、keyだけで引く使い方もできる。ただし接続数、instance scale、TTL、運用はRDSのままである。
-
-結局、できるかどうかではなく、**どちらの得意な形に寄せるとアプリが楽になるか**である。
-
-### 8.3 RDSはscaleしない
-
-違う。instanceを大きくし、read replicaを足し、cacheを置けばかなりscaleする。苦手なのは、書き込みを無制限に水平分散することである。
-
-### 8.4 DynamoDBはtransactionできない
-
-違う。ACID transactionはある。ただしRDSのSQL transactionとは制約と使い方が違う。
-
-### 8.5 Multi-AZ standbyは読み取りに使える
-
-通常RDSのstandbyはfailover用で、読み取りtrafficは受けない。読み取り分散はRead Replicaである。
-
-### 8.6 DynamoDBはVPCの中に置く
-
-違う。DynamoDBはAWS APIとして使う。VPCからprivateに接続したい場合はVPC Endpointを使う。
-
-### 8.7 RDSは古くてDynamoDBが新しい
-
-違う。問い合わせの柔軟さと水平scaleのどちらを買うかという選択である。
-
----
-
-## 9. 公式ドキュメント
-
+- [Amazon RDS Multi-AZ deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html)
 - [Amazon RDS read replicas](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html)
-- [Resilience in Amazon RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/disaster-recovery-resiliency.html)
-- [DynamoDB overview](https://docs.aws.amazon.com/prescriptive-guidance/latest/modernization-rdbms-dynamodb/overview.html)
+- [DynamoDB data modeling building blocks](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/data-modeling-blocks.html)
+- [DynamoDB read consistency](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html)
+- [DynamoDB transactions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transactions.html)
 - [DynamoDB constraints](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html)
-- [DynamoDB cheat sheet](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/CheatSheet.html)

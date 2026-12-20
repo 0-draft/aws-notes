@@ -1,436 +1,334 @@
 ---
 layout: default
-title: AWSコストの考え方
-permalink: /ja/docs/aws-cost-model.html
-lang: ja
-en_url: /docs/en/aws-cost-model.html
+title: AWS Cost Model
+permalink: /docs/aws-cost-model.html
+lang: en
+ja_url: /ja/docs/aws-cost-model.html
 ---
 
-# AWSコストの考え方
+# AWS Cost Model
 
-最終確認: 2026-12-19
+Last reviewed: 2026-12-19
 
-この文書では、AWSコストを容量・可用性・データ移動・運用・契約の構造に分け、前提を明示した見積もりを組み立てる。
+This note breaks AWS cost into capacity, availability, data movement, operations, and commitments, then shows how to build an estimate with visible assumptions.
 
-料金はリージョン、時期、契約、割引で変わる。この文書の金額は、東京リージョンのlist priceを前提にした目安である。見積もりに使う前に公式料金ページで再確認する。
+Prices vary by Region, date, contract, and discount. The figures below are approximate Tokyo Region list prices as of the review date. Recheck the official pricing pages before using them in an estimate.
 
-## 0. 結論
+<figure><img src="{{ '/docs/assets/cost-structure.svg' | relative_url }}" alt="AWS cost structure"><figcaption>Service boundaries and request flow.</figcaption></figure>
 
-AWSコストは、単価表より次の5つで決まる。
+## 0. Summary
 
-1. **使っていない容量をどれだけ持つか**
-2. **可用性を何倍にするか**
-3. **データをどこへ、どれだけ動かすか**
-4. **運用を自分で持つか、AWSへ買わせるか**
-5. **将来の利用量をどれだけ約束するか**
+AWS cost is driven less by a price list than by five structural questions:
 
-EC2、ECS、EKSの単価が近く見えるのは、実質的に同じ計算容量を買っているからである。差が出るのは、空き容量を誰が持ち、運用部品をどれだけ抱えるかである。
+1. How much paid capacity sits unused?
+2. By what factor does the availability target multiply the design?
+3. Where does data move, and how much crosses each boundary?
+4. Which operating work is retained in-house and which is purchased as a managed service?
+5. How much future usage is committed in exchange for a discount?
 
-### 図で見る全体像
+EC2, ECS, and EKS can appear to have similar compute rates because they may buy similar processing capacity. Their total cost differs with who owns idle capacity and how many operating components are required.
 
-<figure><img src="{{ '/docs/assets/cost-structure.svg' | relative_url }}" alt="AWS cost structure"><figcaption>Five structural cost drivers.</figcaption></figure>
-
-見積もりで先に見るのは、単価の細部よりこの5つの掛け算である。特に、使っていない容量と冗長化の倍率は、単価10%の差より大きく効く。
-
-### 章立て
+### Cost structure
 
 ```text
-0 結論と全体像
-1 容量予約と稼働率
-2 可用性は倍率
-3 データ移動は高い
-4 Managed serviceは運用費の変換
-5 割引は柔軟性を売る
-6 EC2 / ECS / EKS
-7 ネットワーク単価の目安
-8 コンピュート単価の目安
-9 見積もりの出し方
+Reserved capacity: unit rate × count × hours
+Availability:      AZs × environments × replicas and backups
+Data movement:     GB × rate at each billed hop
+Operations:        self-managed work or managed-service charges
+Commitments:       On-Demand / Savings Plans / Spot
 ```
 
----
+These multipliers usually matter more than a small difference in a single unit rate. Unused capacity and redundancy can outweigh a 10% price reduction.
 
-## 1. 容量予約と稼働率
+### Contents
 
-EC2、EKS Node、RDS、NAT Gatewayなどは、使っていなくても存在する間は課金される。
+0. Summary and cost structure
+1. Reserved capacity and utilization
+2. Availability multiplies cost
+3. Data movement
+4. Managed services convert operating cost
+5. Discounts trade flexibility for price
+6. EC2, ECS, and EKS
+7. Network price references
+8. Compute price references
+9. Building a reviewable estimate
+
+## 1. Reserved capacity and utilization
+
+EC2, EKS nodes, RDS, and NAT Gateways are billed while they exist, even when idle.
 
 ```text
-月額 ≒ 単価 × 台数 × 稼働時間
+Monthly cost ≈ unit rate × count × running hours
 ```
 
-CPU使用率が10%でも、EC2を24時間置けば24時間分払う。単価が10%安いinstanceより、台数を半分にできる設計の方が効く。
+An EC2 instance at 10% CPU utilization still costs for all 24 hours it is running. A design that halves the required instance count can save more than a 10% lower instance rate.
 
-LambdaやFargateは容量を細かく切り売りする代わりに、単位容量あたりの単価は高めになる。
+Lambda and Fargate sell capacity in smaller units and often have higher rates per unit of capacity:
 
 ```text
-EC2
-  容量をまとめて借りる
-  詰め込めば安い
-  空き容量は自分の損
-
-Fargate
-  Task単位で借りる
-  Node管理と空き容量を持たない
-  単位容量は高め
-
-Lambda
-  実行時間だけ借りる
-  短時間・間欠処理では安い
-  常時実行では高くなりやすい
+EC2       Rent a larger block; efficient packing can be cheap; you pay for unused space.
+Fargate   Rent per task; no node management or cluster idle capacity; higher unit rate.
+Lambda    Rent execution time; good for short, intermittent work; can cost more when always running.
 ```
 
-AWSは計算能力そのものより、**柔軟性**を売っている。
+AWS sells flexibility as well as compute capacity.
 
----
+## 2. Availability multiplies cost
 
-## 2. 可用性は倍率
-
-可用性要件はコストへ倍率で効く。
+Availability requirements multiply the design:
 
 ```text
-1 AZ
-  → 3 AZで約3倍の固定部品
-
-本番だけ
-  → dev / staging / prodで環境数倍
-
-ログ保持7日
-  → 1年保持で保存量と検索コスト増
+One AZ                  → fixed components in three AZs can approach 3×
+Production only         → dev / staging / production multiply environments
+Seven-day log retention → one-year retention increases storage and query costs
 ```
 
-特に固定費が増えるもの:
+Common fixed-cost multipliers include:
 
-- NAT GatewayをAZごとに置く
-- Interface EndpointをAZごとに置く
-- EKS NodeをAZごとに置く
-- 環境ごとにcluster、ALB、DBを持つ
-- backupとsnapshotを長く残す
+- One NAT Gateway per Availability Zone.
+- Interface endpoints deployed in multiple AZs.
+- EKS nodes in each AZ.
+- Separate clusters, load balancers, and databases per environment.
+- Long-lived backups and snapshots.
 
-単価10%の差より、構成倍率の方が大きい。
+The availability multiplier can matter more than a small unit-price difference.
 
----
+## 3. Data movement
 
-## 3. データ移動は高い
+Moving data can cost more than storing it. For example, sending 1 GB from a private subnet to the internet may incur NAT Gateway processing, internet data transfer out, and cross-AZ transfer depending on placement.
 
-保存そのものより、データを動かす方が高くなりやすい。
+Network design is also cost design:
 
-課金が積み上がる例:
+- Same-AZ private IP traffic is free or low-cost in many common paths.
+- Cross-AZ traffic may be charged.
+- Cross-Region traffic is more expensive.
+- Internet egress adds transfer charges.
+- NAT, Transit Gateway, PrivateLink, and VPC Lattice can each add processing charges.
 
-```text
-Private Subnetからinternetへ1GB送る
-  NAT Gateway処理料
-  + internet data transfer out
-  + 条件によりcross-AZ
-```
+Gateway endpoints for S3 and DynamoDB avoid NAT processing and have no endpoint hourly charge. Interface endpoints have hourly and data-processing charges, but can cost less than NAT for some traffic profiles. Compare the whole path, including endpoint placement and cross-AZ traffic.
 
-ネットワーク設計はコスト設計でもある。
+## 4. Managed services convert operating cost
 
-- 同じAZ内のPrivate IP通信は安い、または無料の範囲が多い
-- AZをまたぐと課金される場合がある
-- リージョンをまたぐと高くなる
-- internetへ出すとさらに高くなる
-- NAT、TGW、PrivateLink、Latticeなどを通るたびに処理料が積む場合がある
+RDS, Fargate, EKS, and ElastiCache may have higher unit prices than self-managed EC2. In return, AWS takes on some patching, backup, failover, upgrade, incident recovery, and after-hours work.
 
-S3やDynamoDBへGateway Endpointを使うと、NATを通さずに済み、Endpoint料金もかからない。Interface Endpointは時間課金と通信量課金があるが、NATより安くなる場合がある。
+A managed service can increase the AWS bill while reducing engineering time and operating risk. Compare it using internal engineering cost and incident responsibilities, not service rates alone.
 
----
-
-## 4. Managed serviceは運用費の変換
-
-RDS、Fargate、EKS、ElastiCacheなどは、自前EC2より単位価格が高く見えることがある。
-
-代わりにAWSへ移るもの:
-
-- patch
-- backup
-- failover
-- upgradeの一部
-- 障害時の復旧作業
-- 夜間対応の一部
-
-つまり、managed serviceは「AWS料金が増える代わりに、人件費と運用リスクを減らす」選択である。
-
-安いかどうかは、社内エンジニアの時間単価と、障害時に誰が起きるかまで含めて判断する。
-
----
-
-## 5. 割引は柔軟性を売る
+## 5. Discounts trade flexibility for price
 
 ### 5.1 On-Demand
 
-通常料金。いつでも止められる。検証環境や変動が大きい用途向き。
+Pay the regular rate and retain the option to stop at any time. This fits development environments and workloads with uncertain usage.
 
 ### 5.2 Savings Plans
 
-1年または3年、一定の利用額を約束する代わりに割引を受ける。使わなくても約束分は払う。
-
-本番の安定した土台部分へ当てるのが基本である。
+Commit to a level of eligible usage for one or three years in return for a discount. The committed amount is still payable if it goes unused. Apply commitments to the stable foundation of production usage and model coverage before counting savings.
 
 ### 5.3 Spot
 
-AWSの空き容量を安く借りる。AWSが容量を必要としたら、短い通知で回収される。
-
-再実行できるbatch、CI、検証、冗長化されたworker向き。止まると困る単一の本番サービスへそのまま使うものではない。
+Use spare AWS capacity at a lower rate. AWS can reclaim it with short notice. Spot is suited to retryable batch jobs, CI, test environments, and redundant workers. It is not a direct fit for a single production service that cannot tolerate interruption.
 
 ```text
-On-Demand      自由を買う
-Savings Plans  約束して割引を受ける
-Spot           中断リスクを引き受けて割引を受ける
+On-Demand      Pay for flexibility.
+Savings Plans  Commit usage for a discount.
+Spot           Accept interruption risk for a discount.
 ```
 
----
+## 6. EC2, ECS, and EKS
 
-## 6. EC2 / ECS / EKS
+### 6.1 Required components
 
-### 6.1 必要な部品
-
-EC2最小構成:
+An EC2 minimum might include:
 
 ```text
-EC2
-EBS
-Security Group
-IAM Role
+EC2, EBS, security group, IAM role
 ```
 
-ただし本番では、障害復旧、deploy、backup、patchを自分で設計する。
+In production, the team must also design recovery, deployment, backup, and patching.
 
-ECS Fargate:
+An ECS Fargate service commonly includes:
 
 ```text
-ECS Cluster
-Task Definition
-ECS Service
-ECR image
-IAM Role
-Security Group
-ALB（外部公開する場合）
+ECS cluster, task definition, ECS service, ECR image,
+IAM roles, security groups, and an ALB when public HTTP ingress is needed
 ```
 
-部品はEC2より多いが、多くはAWSの設定objectである。Node管理はなく、ECS control planeのcluster料金はない。
+There are more components than a single EC2 instance, but most are AWS configuration objects. There is no node management and no ECS control-plane cluster charge.
 
-EKS:
+An EKS environment may include:
 
 ```text
-EKS Cluster
-Node Group または Fargate
-Deployment / Service / Ingress
-ECR image
-IAM Role / Pod Identity
-AWS Load Balancer Controller
-EBS CSI Driver
-CoreDNS / VPC CNIなどのaddon
-logs / metrics
+EKS cluster; node group or Fargate; Deployment / Service / Ingress;
+ECR; IAM role or Pod Identity; AWS Load Balancer Controller;
+EBS CSI driver; CoreDNS / VPC CNI and other add-ons; logs and metrics
 ```
 
-部品数だけでなく、自分たちで管理する層が厚い。
+The cost depends not only on component count but also on how much of the stack the team operates.
 
-### 6.2 なぜEKSが高いと言われるのか
+### 6.2 Why EKS is often called expensive
 
-EKSの単位計算価格が極端に高いわけではない。高いのは、本番らしく組んだときの最小構成と周辺部品である。
+EKS compute rates are not extraordinarily high by themselves. The minimum production-like configuration and surrounding components can be expensive for a small workload.
 
-例として、2 vCPU / 8 GiB級を東京リージョンで常時動かす目安は次の通り。2026-12-19時点の概算である。
+Approximate Tokyo Region monthly costs for continuously running roughly 2 vCPU and 8 GiB of memory, based on 2026-12-19 rates:
 
-| 方式 | 月額目安 |
-|---|---:|
-| EC2 `m7i.large` 1台 | 約$95 |
-| ECS Fargate x86 1 Task + ALB | 約$124 |
-| EKS 3 AZにNode各1台 + cluster + ALB | 約$376 |
+| Configuration | Approximate monthly cost |
+| --- | ---: |
+| One EC2 `m7i.large` | $95 |
+| One x86 ECS Fargate task plus ALB | $124 |
+| One node in each of three AZs, EKS cluster, and ALB | $376 |
 
-EKSの例には、NAT、EBS、logs、monitoring、addonなどを含めていない。
+The EKS example excludes NAT, EBS, logs, monitoring, and add-ons. These are illustrative, not equivalent resilience configurations; align capacity, availability, and included components before comparing.
 
-EKSが高くなる要因:
+EKS costs can rise due to:
 
-- cluster料金
-- AZごとのNode
-- Nodeの空き容量
-- system PodとDaemonSet
-- resource requestの過大見積もり
-- ALB / NLB、NAT、EBS、logs、observability
-- dev / staging / prodでclusterを分ける
-- Kubernetes upgradeを遅らせた場合のextended support料金
-- upgrade、addon、ingress、storage、node管理の運用工数
+- The EKS cluster fee.
+- A node in each AZ and unused node capacity.
+- System pods and DaemonSets.
+- Oversized resource requests.
+- ALB / NLB, NAT, EBS, logs, and observability.
+- Separate clusters for dev, staging, and production.
+- Extended Kubernetes version support when upgrades are delayed.
+- Engineering time for upgrades, add-ons, ingress, storage, and node operations.
 
-逆に、大きな共有clusterに多数サービスを詰め込み、Node稼働率が高いなら、cluster料金は誤差になる。既存clusterに空きがあるなら、Podを1つ足す限界費用はほぼ0の場合もある。
+A large shared cluster with many services and high node utilization can make the cluster fee negligible. If existing nodes have spare capacity, the marginal cost of another pod may be close to zero.
 
-正確な言い方は次である。
+A more accurate summary is: **EKS compute is not inherently overpriced; its minimum production footprint and operating components can be heavy for a small workload.**
 
-> EKSの単価が高いのではなく、小さいworkloadに対して最小構成と運用部品が重い。
-
-### 6.3 Kubernetes用語の対応
+### 6.3 Kubernetes terminology
 
 ```text
-Kubernetes Service
-  Pod群への固定の入口
-  代表電話番号
-
-Ingress
-  外部HTTPの受付rule
-  host / pathでServiceへ振り分ける宣言
-
-Ingress Controller
-  Ingress宣言を見てALBなどを実際に作る部品
-
-NetworkPolicy
-  Pod単位の通信filter
-  SGに近いが、labelとnamespaceで指定する
+Kubernetes Service   Stable entry point for a set of pods.
+Ingress              HTTP routing rules by host or path.
+Ingress Controller   Component that implements Ingress, for example with an ALB.
+NetworkPolicy        Pod-level traffic filtering by labels and namespaces.
 ```
 
-ECSとの対応:
-
-| Kubernetes | ECS / AWS |
-|---|---|
+| Kubernetes | Similar ECS / AWS concept |
+| --- | --- |
 | Pod | Task |
-| Deployment | ECS Service |
-| Service | Target Group + 内部DNSに近い |
-| Ingress | ALB Listener Rule |
-| NetworkPolicy | 直接対応なし。SGで制御 |
-| ServiceAccount / Pod Identity | Task IAM Role |
+| Deployment | ECS service |
+| Service | Similar to a target group plus internal DNS |
+| Ingress | ALB listener rule |
+| NetworkPolicy | No direct match; security groups operate at a different boundary |
+| ServiceAccount / Pod Identity | Task IAM role |
 
-注意: Kubernetes ServiceとECS Serviceは名前が同じでも役割が違う。
+Kubernetes Service and ECS service have similar names but different roles. A Kubernetes Service is a stable entry point to pods; an ECS service maintains and deploys a set of tasks.
 
-```text
-Kubernetes Service = Pod群への固定入口
-ECS Service        = Task群の維持・deploy管理単位
-```
+## 7. Network price references
 
----
+Approximate Tokyo Region rates as of 2026-12-19, assuming 730 hours per month.
 
-## 7. ネットワーク単価の目安
+### 7.1 Fixed charges
 
-東京リージョン、2026-12-19時点の概算。730時間を1か月とする。
+| Component | Approximate rate | Approximate monthly cost |
+| --- | ---: | ---: |
+| Transit Gateway VPC attachment | $0.07/hour per attachment | $51.10 |
+| NAT Gateway | $0.062/hour per AZ | $45.26 |
+| Site-to-Site VPN | About $0.048/hour per connection | About $35.04 |
+| VPC Lattice service | $0.0325/hour per service | $23.73 |
+| ALB / NLB | $0.0243/hour per load balancer | $17.74 |
+| Interface endpoint | $0.014/hour per AZ | $10.22 |
+| Public IPv4 address | $0.005/hour per address | $3.65 |
+| VPC peering | No charge for the connection itself | $0 |
+| Gateway endpoint | No endpoint charge | $0 |
+| Internet Gateway / route table / security group | No hourly charge | $0 |
 
-### 7.1 固定費
+ALB and NLB capacity-unit charges are additional.
 
-| 部品 | 単価目安 | 月額目安 |
-|---|---:|---:|
-| Transit Gateway VPC attachment | $0.07/時間・attachment | $51.10 |
-| NAT Gateway | $0.062/時間・AZ | $45.26 |
-| Site-to-Site VPN | 約$0.048/時間・connection | 約$35.04 |
-| VPC Lattice service | $0.0325/時間・service | $23.73 |
-| ALB / NLB | $0.0243/時間・台 | $17.74 |
-| Interface Endpoint | $0.014/時間・AZ | $10.22 |
-| Public IPv4 | $0.005/時間・個 | $3.65 |
-| VPC Peering | 接続自体は無料 | $0 |
-| Gateway Endpoint | 無料 | $0 |
-| Internet Gateway / Route Table / SG | 時間課金なし | $0 |
+### 7.2 Data processing and transfer
 
-ALB/NLBには容量unit課金が別にある。
-
-### 7.2 通信量
-
-| 経路 | 単価目安 |
-|---|---:|
+| Path or service | Approximate rate |
+| --- | ---: |
 | Internet data transfer out | $0.114/GB |
-| Inter-region transfer | 宛先により約$0.09/GB |
-| NAT Gateway処理 | $0.062/GB |
-| VPC Lattice処理 | $0.0325/GB |
-| Transit Gateway処理 | $0.02/GB |
-| PrivateLink処理 | $0.01/GBから |
-| Cross-AZ | $0.01/GB・方向 |
-| 同一AZ Private IP | 原則無料の範囲が多い |
-| Gateway Endpoint | Endpoint料金なし |
+| Inter-Region transfer | About $0.09/GB depending on destination |
+| NAT Gateway processing | $0.062/GB |
+| VPC Lattice processing | $0.0325/GB |
+| Transit Gateway processing | $0.02/GB |
+| PrivateLink processing | From $0.01/GB |
+| Cross-AZ traffic | $0.01/GB per direction |
+| Same-AZ private IP traffic | Free in many common cases |
+| Gateway endpoint | No endpoint processing fee |
 
-課金は積み上がる。NAT経由でinternetへ出す場合は、NAT処理料とinternet転送料の両方がかかる。
+Charges can stack. Traffic sent to the internet through NAT can incur both NAT processing and internet transfer charges.
 
----
+## 8. Compute price references
 
-## 8. コンピュート単価の目安
+Approximate Tokyo Region costs for continuous use of 2 vCPU and 8 GiB of memory, based on 2026-12-19 rates:
 
-2 vCPU / 8 GiBを常時動かす場合の東京リージョン概算。2026-12-19時点。
+| Option | Approximate hourly rate | Approximate monthly cost |
+| --- | ---: | ---: |
+| ECS Fargate x86 | $0.145 | $106 |
+| EC2 `m7i.large` | $0.1302 | $95 |
+| ECS Fargate ARM | $0.127 | $93 |
+| EC2 `m8g.large` Graviton | $0.1159 | $85 |
 
-| 方式 | 時間単価 | 月額目安 |
-|---|---:|---:|
-| ECS Fargate x86 | 約$0.145 | 約$106 |
-| EC2 `m7i.large` | $0.1302 | 約$95 |
-| ECS Fargate ARM | 約$0.127 | 約$93 |
-| EC2 `m8g.large` Graviton | $0.1159 | 約$85 |
+EKS standard support is approximately $0.10/hour per cluster, or $73/month, before node costs. Extended support is approximately $0.60/hour, or $438/month. Delayed upgrades can therefore have a material price impact.
 
-EKS standard supportはclusterあたり約$0.10/時間、月約$73で、Node料金が別にかかる。Extended supportは約$0.60/時間、月約$438になるため、upgrade遅延はコスト面でも重い。
+Lambda is billed in GB-seconds. It can be inexpensive for short executions but may cost more than EC2 or Fargate when running continuously.
 
-LambdaはGB-second課金である。短時間処理では安いが、常時実行するとEC2やFargateより高くなりやすい。
+## 9. Building an estimate
 
----
+The purpose of an estimate is not to inflate a number; it is to decide who carries uncertainty.
 
-## 9. 見積もりの出し方
+### 9.1 Give a range, not false precision
 
-見積もりの本質は、水増しではなく、不確実性を誰が引き受けるか決めることである。
-
-### 9.1 点ではなく範囲で出す
+Instead of `¥800,000 per month`, show a likely range and a traffic scenario, for example:
 
 ```text
-月額 80万円
+Typical operation: ¥650,000–¥800,000/month
+At twice the traffic: ¥850,000–¥1,050,000/month
 ```
 
-ではなく、
+### 9.2 Put assumptions beside the figures
+
+State whether the system runs 24 hours a day, the AZ count, whether test environments are included, monthly traffic, log retention, Savings Plans coverage, exchange rate, and tax treatment. A number without assumptions will be read differently by different people.
+
+### 9.3 Show the contingency buffer
+
+Do not hide a multiplier in every line item. Show the subtotal and uncertainty separately:
 
 ```text
-通常時 65〜80万円/月
-trafficが2倍なら 85〜105万円/月
+Itemized subtotal:  ¥700,000
+Uncertainty buffer: 15%
+Total:              ¥805,000
 ```
 
-のように出す。
+This lets reviewers decide whether to retain or reduce the buffer.
 
-### 9.2 前提を数字の横に書く
-
-- 24時間稼働か
-- 何AZか
-- 検証環境を含むか
-- 月間trafficはどれくらいか
-- log保持期間は何日か
-- Savings Plansを適用しているか
-- 為替はいくらで計算したか
-- 税込か税抜か
-
-前提がない数字は、後で全員が違う意味で読む。
-
-### 9.3 Bufferは明示する
-
-各項目へこっそり倍率を掛けるのではなく、
+### 9.4 Compare minimum and recommended configurations
 
 ```text
-積み上げ小計 70万円
-不確実性buffer 15%
-合計 80.5万円
+Minimum:      one AZ, no test environment, seven-day logs
+              cheaper, but weaker against AZ failure and operational mistakes
+
+Recommended:  three AZs, test environment, 30-day logs
+              more expensive, with a workable availability and operations model
 ```
 
-と分ける。削るかどうかを判断できる。
+When someone says the estimate is too high, turn the conversation into a decision about which availability or operating scope to remove.
 
-### 9.4 最小構成と推奨構成を並べる
+### 9.5 Do not count unconfirmed discounts
+
+Do not include Savings Plans, internal discounts, or Spot savings until their conditions are confirmed. If included as a scenario, state the assumptions.
+
+### 9.6 State what makes the bill grow
+
+List likely drivers such as more teams, traffic growth, increased log volume, additional environments, or longer data retention. This separates a faulty estimate from increased usage when the bill rises.
+
+### 9.7 Make the estimate reviewable
 
 ```text
-最小構成
-  1 AZ、検証環境なし、log 7日
-  安いが、AZ障害と運用に弱い
-
-推奨構成
-  3 AZ、検証環境あり、log 30日
-  高いが、可用性と運用が成立する
+Assumptions
+Range
+Explicit buffer
+Items that can be reduced
+Conditions that increase cost
 ```
 
-「高い」と言われたら、金額交渉ではなく、どの可用性・運用範囲を削るかの議論へ変換する。
+If an estimate is made artificially low to win approval and is exceeded later, the estimator owns that miss. A range with visible assumptions is more useful from the start.
 
-### 9.5 未確定の割引を先に入れない
+## Official references
 
-Savings Plans、社内割引、Spot削減は、条件が確定する前に見積もりへ入れない。入れるなら前提として明示する。
-
-### 9.6 増える理由を先に書く
-
-- 利用チームが増える
-- trafficが増える
-- log量が増える
-- 環境が増える
-- データ保持期間が伸びる
-
-後から増えたときに、見積もりミスなのか、利用増なのかを分けられる。
-
-### 9.7 強い見積もりの形
-
-```text
-前提
-範囲
-明示したbuffer
-削れる場所
-増える条件
-```
-
-安く見せて承認を取り、後で超過すると、その超過は見積もり者の責任になる。最初から範囲と前提で出す方が強い。
+- [AWS Pricing Calculator](https://calculator.aws/)
+- [Amazon EKS pricing](https://aws.amazon.com/eks/pricing/)
+- [AWS data transfer pricing](https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer)
+- [AWS Savings Plans](https://aws.amazon.com/savingsplans/)

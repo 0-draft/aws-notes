@@ -1,335 +1,207 @@
 ---
 layout: default
-title: ECSとApp Runner
-permalink: /ja/docs/ecs-and-app-runner.html
-lang: ja
-en_url: /docs/en/ecs-and-app-runner.html
+title: ECS and App Runner
+permalink: /docs/ecs-and-app-runner.html
+lang: en
+ja_url: /ja/docs/ecs-and-app-runner.html
 ---
 
-# ECSとApp Runner
+# ECS and App Runner
 
-最終確認: 2026-12-20
+Last reviewed: 2026-12-20
 
-この文書では、ECSでTaskを維持する仕組みと、App Runner / ECS Express Modeとの運用境界を整理する。
+This note explains how ECS maintains tasks and where App Runner and ECS Express Mode place the operations boundary.
 
-## 0. 一行で思い出す
+> **ECS is a controller that maintains a container desired state. App Runner wraps the entry point, TLS, scaling, and deployment.**
 
-> **ECSは、containerのdesired stateを維持するcontroller。  
-> App Runnerは、入口、TLS、autoscaling、deployまで全部包んだもの。**
-
-ECSはTask DefinitionやServiceでいろいろ定義しないといけない。その代わり、network、IAM、入口の境界が全部見える。
-
-App Runnerはその定義をAWSが裏でやる。楽だが、細かい境界は触れない。
+ECS requires explicit task definitions and services. In return, the network, IAM, and ingress boundaries remain visible. App Runner manages more of those details for the operator.
 
 ```text
-App Runner       家具付き賃貸
-ECS Express Mode 最初は自動生成、後から中身を触れる
-ECS Fargate      間取りと設備を自分で選ぶ賃貸
-EKS              建物の運用基盤ごと借りる
+App Runner       A furnished rental: the main facilities are provided.
+ECS Express Mode Infrastructure is generated first and can be inspected later.
+ECS Fargate      Choose the layout and equipment; AWS manages the servers.
+EKS              Operate a general-purpose building platform as well.
 ```
 
-### 図で見る全体像
+<figure><img src="{{ '/docs/assets/ecs-service.svg' | relative_url }}" alt="ECS request path and service control"><figcaption>Solid arrows show requests; the ECS service maintains the task group.</figcaption></figure>
 
-<figure><img src="{{ '/docs/assets/ecs-service.svg' | relative_url }}" alt="ECS request path and service control"><figcaption>Service boundaries and request flow.</figcaption></figure>
+The ECS service is not the request entry point. It is the management unit that keeps a set of tasks in the desired state.
 
-実線はrequestの流れ、点線はECSが管理する関係である。ECS Service自体は入口ではなく、Task群を維持する管理単位。
+## Contents
 
-### 章立て
+0. Overview
+1. What ECS does
+2. App Runner and ECS Express Mode
+3. Migration decisions
+4. Common misconceptions
+5. Official documentation
+
+## 1. What ECS does
+
+ECS is a controller that reconciles the running containers with a declared desired state. If a service should run three tasks distributed across Availability Zones, ECS replaces failed tasks and coordinates deployments between old and new revisions.
 
 ```text
-0 全体像と一行
-1 ECSの本質
-2 App Runnerとの違い
-3 移行案件での見方
-4 よくある誤解
-5 公式ドキュメント
+Task definition  What to run: image, CPU, memory, ports, environment, secrets, logs, IAM roles
+Task             A running set of containers, similar in scope to a Kubernetes pod
+Service          How many tasks to maintain, plus deployment, health, ALB, and scaling settings
+Cluster          Logical grouping in which tasks and services are registered
 ```
 
----
-
-## 1. ECSの本質
-
-ECSの本質は、**containerのdesired stateを維持するcontroller**である。
-
-「このcontainerを3個、AZに分散して動かし続けて」と宣言すると、落ちたTaskを入れ替え、deploy時には新旧を入れ替える。
+The word **service** is easy to confuse. An ECS service maintains tasks; an Application Load Balancer owns the client-facing listener. A typical request path is:
 
 ```text
-Task Definition
-  何を動かすか
-  image、CPU、memory、port、env、secret、log、IAM Role
-
-Task
-  実際に動いているcontainerの組
-  KubernetesのPodに近い
-
-Service
-  Taskを何個維持するか
-  deploy、health check、ALB連携、autoscaling
-  KubernetesのDeploymentに近い
-
-Cluster
-  ServiceやTaskを置く論理的な入れ物
+client → ALB → target group → Task A / Task B / Task C
+ECS Service → maintains the desired count and replaces failed tasks
 ```
 
-ここで一番混ざるのがServiceである。ECS Serviceは入口ではなく、**Task群を維持する管理単位**である。入口はALBが持つ。
+### 1.1 What a task definition contains
+
+A task definition specifies the container image, CPU and memory, container ports, environment variables, secret references, log configuration, health checks, sidecars, task role, and task execution role. It answers: what runs, with what resources, on which ports, and under which identities?
+
+### 1.2 What a service contains
+
+An ECS service defines the desired task count, subnets and security groups, target group integration, deployment behavior, autoscaling, and placement strategy. It answers: how many tasks should remain healthy, where should they run, and how should they join the load balancer?
+
+This explicit configuration takes effort. It also makes the system boundaries available for design review and troubleshooting.
+
+### 1.3 Fargate is not ECS
+
+Fargate is a compute option for tasks, not another name for ECS.
+
+| ECS on Fargate | ECS on EC2 |
+| --- | --- |
+| AWS manages the underlying hosts | The operator registers and manages EC2 instances |
+| Each task has an ENI and private IP | Tasks use capacity on managed cluster instances |
+| Security groups can be assigned to tasks | Instance and task networking depend on the selected mode |
+| No host patching or node capacity pool | Host patching and capacity planning remain |
+| Less control over packing and unit price | High utilization can reduce cost |
+
+Fargate tasks enter the VPC directly. A task in a private subnet can accept traffic from an ALB security group on only the application port. Private placement does not, however, create egress to ECR, CloudWatch Logs, Secrets Manager, or other AWS services.
+
+### 1.4 Two IAM roles
+
+ECS uses two roles with different callers. Mixing them often gives application code unnecessary permissions.
 
 ```text
-client
-  -> ALB
-  -> Target Group
-  -> Task A / Task B / Task C
+Task role
+  Permissions used by application code, such as reading S3 or writing DynamoDB.
 
-ECS Service
-  Taskが3個ある状態を維持する
+Task execution role
+  Permissions used by ECS infrastructure to start the task, such as pulling ECR images,
+  delivering CloudWatch logs, and retrieving task-definition secrets.
 ```
 
-Kubernetesとの対応はだいたい次になる。
+The task role is an AWS identity for the workload. The execution role is used by ECS infrastructure on the workload’s behalf during startup and related operations.
+
+### 1.5 ECS and EKS
+
+EKS connects Kubernetes abstractions to AWS components. ECS connects directly to AWS networking, IAM, and load balancing.
 
 ```text
-ECS Task        ≒ Kubernetes Pod
-ECS Service     ≒ Kubernetes Deployment
-Task Definition ≒ Pod template + container spec
-ALB Target Group ≒ Kubernetes Serviceのbackend集合
-ALB Listener Rule ≒ Ingress rule
-Security Group  ≒ NetworkPolicyに近いが、ENI単位でIP/portを見る
+EKS:  Deployment → Service → Ingress → ALB Controller → ALB
+      NetworkPolicy, ServiceAccount, and add-on abstractions
+
+ECS:  ECS Service → target group → ALB
+      AWS security groups, IAM roles, and CloudWatch integration
 ```
 
-ただし完全な対応ではない。ECSはKubernetesの汎用platformを借りるものではなく、**AWSの中でcontainerを常駐させるための薄いreconciliation loop**である。
+ECS is not a general Kubernetes platform. It is a relatively thin AWS reconciliation loop for keeping containers running. The concepts behind it are portable: desired state, reconciliation, health checks, identity, network boundaries, and failure domains.
 
-### 1.1 Task Definitionで定義するもの
+Explain the design in those terms:
 
-Task Definitionでは、主に次を定義する。
+- The application runs as stateless containers.
+- ECS maintains the desired count and replaces unhealthy tasks.
+- The ALB provides a stable entry point and routes to healthy targets.
+- Each task role has only the permissions its application needs.
+- Fargate is used to avoid host operations, accepting AWS dependency and a different unit cost.
 
-- container image
-- CPU / memory
-- container port
-- environment variable
-- secret参照
-- log設定
-- health check
-- sidecar container
-- Task Role
-- Task Execution Role
+### 1.6 Fargate network reachability
 
-つまり「何を、どれくらいのCPU/memoryで、どのportで、どのIAM Roleで動かすか」を定義する。
-
-### 1.2 Serviceで定義するもの
-
-Serviceでは、主に次を定義する。
-
-- desired count
-- subnet / Security Group
-- ALB Target Groupとの連携
-- deployment方式
-- autoscaling
-- Task配置の考え方
-
-つまり「何個維持するか、どのsubnetとSGに入れるか、ALBへどうつなぐか」を定義する。
-
-面倒ではあるが、その分、境界が全部見える。エンジニアとして設計を説明するには、むしろこの形が合っている。
-
-### 1.3 FargateはECSそのものではない
-
-FargateはECSそのものではなく、Taskの置き場所である。
+A task in a private subnet does not automatically have routes to ECR, CloudWatch Logs, Secrets Manager, or other AWS APIs. Choose an egress path:
 
 ```text
-ECS on Fargate
-  NodeをAWSが持つ
-  TaskごとにENIとPrivate IPが付く
-  SGをTaskへ直接付けられる
-  Node patchやcapacity管理を持たない
-
-ECS on EC2
-  自分たちのEC2をNodeとして登録する
-  Node運用とcapacity管理が残る
-  EC2の空きを詰めれば安くできる場合がある
+Private-subnet task
+  ├─ NAT Gateway to a broad set of external destinations
+  └─ VPC endpoints for selected AWS services
 ```
 
-FargateではTaskが直接VPC内に入る。Private Subnetに置き、ALBのSGからだけapp portを許可する、といった設計ができる。
+A NAT Gateway is a general egress path, with processing and possibly cross-AZ charges. Endpoints can narrow access to selected services, but require endpoint hours and processing fees where applicable, plus DNS, endpoint-policy, and security-group configuration. Compare the destination set, AZ design, traffic volume, and operational policy.
 
-ただしPrivate SubnetのTaskがECRからimageを引いたり、CloudWatch LogsやSecrets Managerへ出たりするには、NAT GatewayかVPC Endpointが必要になる場合がある。
+For private ECR image pulls, ECR interface endpoints are not enough: image layers are retrieved from S3, so add an S3 gateway endpoint. If `awslogs` must deliver logs without NAT or an internet gateway, add the CloudWatch Logs interface endpoint. Requirements can depend on platform version and dual-stack design; check current [ECR endpoint requirements](https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html) and [ECS endpoint guidance](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/vpc-endpoints.html).
 
-### 1.4 IAM Roleが2つある
+When a task fails to start, check ECR authentication, image pulls, the execution role, and the log path. When a running application cannot call an AWS API, check the task role, route, endpoint or NAT, DNS, security groups, and endpoint policy in that order.
 
-ECSではIAM Roleが2種類ある。ここを混ぜると、アプリに過剰な権限を渡しやすい。
+## 2. App Runner and ECS Express Mode
 
-```text
-Task Role
-  アプリ自身が使う権限
-  S3を読む、DynamoDBへ書く、など
+App Runner wraps container execution with an HTTPS entry point, TLS, scaling, health checks, and deployment. ECS Fargate asks the team to assemble task definitions, services, ALB, security groups, and IAM roles.
 
-Task Execution Role
-  ECSがTaskを起動するための権限
-  ECRからimageを引く、CloudWatch Logsへ出す、secretを読む
-```
+| App Runner | ECS Fargate |
+| --- | --- |
+| Supply source code or an image and receive an HTTPS URL | Configure task definition, service, ALB, security groups, and IAM roles |
+| AWS manages the load balancer, TLS, and scaling details | Tasks enter the VPC and can use fine-grained network controls |
+| VPC access uses a VPC connector | Sidecars, multiple containers, and deployment controls are explicit |
+| Fewer exposed network and load-balancer settings | More components, with boundaries easier to explain |
 
-Task Roleはworkload identityに近い。Task Execution Roleは、ECSという基盤がアプリの代わりに起動処理をするための権限である。
+App Runner is convenient for quickly deploying a small HTTP API. Its higher abstraction can become restrictive when VPC, account, PrivateLink, security-group, or IAM boundaries need to be designed and inspected.
 
-### 1.5 EKSとの違い
+### 2.1 Current App Runner position
 
-EKSとの違いは、ECSがAWSの部品へ直接つながることである。
-
-```text
-EKS
-  Deployment -> Service -> Ingress -> ALB Controller -> ALB
-  NetworkPolicy、ServiceAccount、addonなどの抽象化がある
-
-ECS
-  Service -> Target Group -> ALB
-  SG、IAM Role、CloudWatchへ直接つながる
-```
-
-EKSはKubernetesという汎用platformの上にAWSを接続する。ECSはAWSのnetwork、IAM、LBをそのまま使う。
-
-その代わり、ECSの定義はAWS独自になる。ただし背後の概念は、desired state、reconciliation、health check、identity、network boundary、failure domainという普遍的なものである。
-
-製品名を並べるのではなく、次を説明できればよい。
-
-```text
-サービスはstatelessなcontainerとして動かす
-desired countを維持し、異常Taskを入れ替える
-入口はALBで固定し、target healthで振り分ける
-TaskごとにIAM Roleを分け、権限を最小化する
-Node運用を持ちたくないのでECS Fargateを選んだ
-代償としてAWS依存と単位コストを受け入れる
-```
-
-### 1.6 Fargateのネットワーク到達性
-
-Fargate TaskをPrivate Subnetへ配置しても、ECR、CloudWatch Logs、Secrets Managerなどへの経路が自動で用意されるわけではない。Taskから必要なサービスへの通信方法を決める。
-
-```text
-Private SubnetのTask
-  ├─ NAT Gateway経由でAWS APIへ出る
-  └─ Interface / Gateway Endpointを経由して必要なAWSサービスへ出る
-```
-
-NAT Gatewayは複数の宛先へ出る汎用経路になり、処理量とAZ間通信に応じた費用が発生する。VPC Endpointは対象サービスへの経路を限定できるが、Endpointの時間料金やデータ処理料金、DNS、Endpoint policyを考慮する。どちらを選ぶかは、必要な宛先、AZ構成、通信量、運用方針で決める。
-
-ECRからprivate imageを取得する場合は、ECRのInterface Endpointに加えてimage layerを取得するS3 Gateway Endpointも必要になる。`awslogs`でCloudWatch Logsへ送り、internet gatewayもNATも使わない構成では、Logs Interface Endpointも用意する。利用するplatform versionやdual-stack構成で条件が変わるため、Endpoint一覧は[Amazon ECRとECSの公式要件](#5-公式ドキュメント)で確認する。
-
-Taskが起動しない場合は、ECR認証、image pull、Execution Role、Logs経路を確認する。起動後にアプリからAWS APIへ接続できない場合は、Task Role、route、Endpoint/NAT、DNS、SG、Endpoint policyを順に切り分ける。
-
----
-
-## 2. App Runnerとの違い
-
-App Runnerは、ECS Fargate的なcontainer実行の上に、入口、TLS、autoscaling、deployまで全部包んだものである。
-
-```text
-App Runner
-  imageかsource codeを渡す
-  HTTPS URLが自動で出る
-  LB、TLS、scaling、health checkはAWS任せ
-  VPCへはVPC Connector経由
-  細かいnetworkやALB設定は触れない
-
-ECS Fargate
-  Task Definition、Service、ALB、SG、IAM Roleを自分で組む
-  Taskが直接VPC内に入る
-  sidecar、複数container、細かいdeploy制御ができる
-  部品は増えるが、境界を説明しやすい
-```
-
-App Runnerは小さいHTTP APIを速く出すには楽である。ただし、別VPC、別アカウント、PrivateLink、SG、IAM Roleの境界が大事になると、隠れている部分が逆に邪魔になる。
-
-### 2.1 現在の位置づけ
-
-2026-12-19時点で、AWS App Runnerは2026-04-30に新規顧客向けに閉じている。既存顧客は通常通り使い続けられ、新しいresourceやserviceも作れるが、新機能追加は予定されていない。
-
-AWSは移行先としてAmazon ECS Express Modeを推している。
+As of 2026-12-19, AWS App Runner has been closed to new customers since 2026-04-30. Existing customers can continue using it and can create services; AWS does not plan new features. AWS recommends Amazon ECS Express Mode as a migration direction. Check current eligibility and guidance before planning a migration.
 
 ### 2.2 ECS Express Mode
 
-ECS Express Modeは、App Runner的な楽さを持ちながら、裏のECSやALB resourceには後から触れる中間型である。
+ECS Express Mode offers an App Runner-like entry point while leaving ECS and the generated ALB resources inspectable. Given a container image and two IAM roles, it provisions an ECS service on Fargate, an Application Load Balancer, autoscaling, networking, HTTPS, and a baseline for logs and monitoring.
 
-container imageと2つのIAM Roleを渡すと、ECSが次を自動で用意する。
-
-- Fargate上のECS Service
-- Application Load Balancer
-- auto scaling
-- networking
-- HTTPS
-- logs / monitoringの土台
-
-Express Mode自体に追加料金はなく、裏で作られたAWS resourceの料金を払う。
-
-整理すると次になる。
+Express Mode has no separate additional fee; the generated AWS resources are billed normally. The options form a useful continuum:
 
 ```text
-App Runner       楽だが閉じていく
-ECS Express Mode 楽な入口、裏はECS
-ECS Fargate      自分で組む本命
+App Runner       Simple operation; closed to new customers.
+ECS Express Mode Simple starting point with ECS underneath.
+ECS on Fargate   Assemble and own the ECS configuration.
 ```
 
----
+## 3. Migration decisions
 
-## 3. 移行案件での見方
-
-社内サーバ群をAWSへ移行し、別VPCや別アカウントからリクエストが来る場合、ECS Fargateでは次を明示できる。
+For a migration where requests arrive from another VPC or account, make these boundaries explicit:
 
 ```text
-入口
-  internal ALB、またはPrivateLink -> NLB -> ALB
-
-実行単位
-  ECS TaskをPrivate Subnetに置く
-
-network境界
-  ALBのSGからTaskのapp portだけ許可する
-
-identity境界
-  Task Roleでアプリ権限を分ける
-  Execution Roleは起動用に分ける
-
-運用境界
-  Node運用はFargateへ預ける
-  desired count、deploy、health checkはECS Serviceが持つ
+Ingress        Internal ALB, or PrivateLink → NLB → ALB
+Runtime        ECS tasks in private subnets
+Network        Permit only the app port from the ALB security group to tasks
+Identity       Separate task role from execution role; grant least privilege
+Operations     Give node management to Fargate; ECS owns desired count and deployment
 ```
 
-App Runnerではこの境界の一部が隠れる。速く出すにはよいが、移行設計として説明し、チームで合意し、後から障害切り分けするにはECSの方が素直な場合が多い。
+App Runner hides some of these decisions. That can help a team launch quickly. ECS is often easier to explain, agree on, and troubleshoot when the network and identity boundaries are central to a migration.
 
-判断は次でよい。
+Use the following decision order:
 
-```text
-小さいHTTP APIを最速で出す
-  ECS Express Modeを検討する
+| Requirement | Starting point |
+| --- | --- |
+| Launch a small HTTP API quickly | Consider ECS Express Mode |
+| Design VPC, security-group, IAM, ALB, or PrivateLink boundaries | Assemble ECS on Fargate |
+| Need a general-purpose Kubernetes platform and add-on ecosystem | Consider EKS |
+| Already operate App Runner services | They do not stop immediately, but avoid treating the service as the default for new customers |
 
-VPC、SG、IAM、ALB、PrivateLinkの境界を設計したい
-  ECS Fargateを自分で組む
+## 4. Common misconceptions
 
-Kubernetesの汎用platformやaddon ecosystemが要る
-  EKSを検討する
+### 4.1 “An ECS service is the endpoint.”
 
-既存App Runner serviceがある
-  すぐ止まるわけではないが、新規設計の前提にはしない
-```
+No. It maintains a set of tasks. An ALB or NLB owns the ingress listener.
 
----
+### 4.2 “Fargate is another name for ECS.”
 
-## 4. よくある誤解
+No. ECS is the controller; Fargate is one place to run tasks. ECS can also use EC2 capacity.
 
-### 4.1 ECS Serviceは入口である
+### 4.3 “App Runner is a newer, superior version of ECS.”
 
-違う。ECS ServiceはTask群を維持する管理単位である。入口はALBやNLBが持つ。
+No. App Runner has a higher abstraction and less control over networking and load-balancer configuration. It is also closed to new customers.
 
-### 4.2 FargateはECSの別名である
+### 4.4 “AWS-specific services make a design impossible to explain.”
 
-違う。ECSはcontroller、FargateはTaskの置き場所である。ECS on EC2もある。
+Explain desired state, ingress, identity, network boundaries, failure domains, and cost/availability trade-offs. The amount of explicit ECS configuration makes those boundaries visible. Decide what AWS operates and what the team retains as a design responsibility.
 
-### 4.3 App RunnerはECSより新しいから上位互換である
-
-違う。App Runnerは抽象度が高く楽だが、networkやALBの制御は弱い。しかも新規顧客向けには閉じている。
-
-### 4.4 AWS独自のものを使うと設計を説明できない
-
-違う。説明すべきなのは製品名ではなく、desired state、入口、identity、network boundary、failure domain、costと可用性の代償である。
-
-ECSは定義が多い分、その境界が見える。どこをAWSへ預け、どこを自分たちの設計として残すか決めることが大事である。
-
----
-
-## 5. 公式ドキュメント
+## 5. Official documentation
 
 - [AWS App Runner availability change](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html)
 - [Choosing an AWS container service](https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-container-service.html)

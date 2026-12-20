@@ -1,326 +1,237 @@
 ---
 layout: default
-title: STS / SQS / SNS / EventBridge
-permalink: /ja/docs/sts-sqs-sns-eventbridge.html
-lang: ja
-en_url: /docs/en/sts-sqs-sns-eventbridge.html
+title: STS, SQS, SNS, and EventBridge
+permalink: /docs/sts-sqs-sns-eventbridge.html
+lang: en
+ja_url: /ja/docs/sts-sqs-sns-eventbridge.html
 ---
 
-# STS / SQS / SNS / EventBridge
+# STS, SQS, SNS, and EventBridge
 
-この文書では、一時credentialの取得、仕事のキューイング、通知の配布、イベントのルーティングを区別する。
+This note separates temporary credentials, queued work, notification fan-out, and event routing. The names are easy to mix up because SNS and EventBridge overlap in what they can deliver.
 
-名前が似ていて混ざりやすい4つを、役割で切り分けるためのメモ。
+> **STS issues credentials; SQS holds a queue; SNS is a loudspeaker; EventBridge routes events.**
 
-## 0. 一行で思い出す
+SNS is centered on distributing a publication and can filter subscriptions. EventBridge is centered on matching event content to rules and can also fan out. “Distribute” and “route” are different emphases, not mutually exclusive capabilities.
 
-> **STSは鍵、SQSは列、SNSは拡声器、EventBridgeは振り分け係。**
+<figure><img src="{{ '/docs/assets/event-delivery.svg' | relative_url }}" alt="Event delivery and identity services"><figcaption>Delivery and identity belong to separate layers.</figcaption></figure>
 
-ただし、SNSとEventBridgeはかなり重なる。
+## Contents
 
-```text
-SNS
-  配るのが主。条件で絞ることもできる
+0. Quick distinction
+1. Service roles
+2. STS
+3. SQS
+4. Publish/subscribe
+5. SNS
+6. EventBridge
+7. SNS and EventBridge compared
+8. Selection guide
+9. Common combinations
+10. Operational notes
 
-EventBridge
-  振り分けるのが主。複数へ配ることもできる
-```
-
-「配る」と「振り分ける」は排他的な違いではなく、重心の違い。
-
-## 1. 全体像
-
-```text
-STS          一時的な資格情報を発行する
-SQS          仕事を並べて、後で処理する
-SNS          1つの通知を複数へ配る
-EventBridge  出来事を見て、ルールで振り分ける
-```
-
-STSだけidentity側で、残り3つはmessage/event側。
-
-### 図で見る全体像
-
-<figure><img src="{{ '/docs/assets/event-delivery.svg' | relative_url }}" alt="Event delivery and identity services"><figcaption>Service boundaries and request flow.</figcaption></figure>
-
-SNSとEventBridgeはどちらも複数へ配れて、どちらも条件で絞れる。違いは、SNSがtopic中心の配布、EventBridgeがevent内容とrule中心のroutingという重心にある。
-
-### 章立て
+## 1. Service roles
 
 ```text
-0  全体像と一行
-1  全体像
-2  STS
-3  SQS
-4  Pub/Sub
-5  SNS
-6  EventBridge
-7  SNSとEventBridgeの違い
-8  選び方
-9  よくある組み合わせ
-10 注意
+STS          Issues temporary credentials.
+SQS          Holds work for later processing.
+SNS          Delivers one publication to multiple subscribers.
+EventBridge  Examines events and routes matches through rules.
 ```
+
+STS belongs to identity. SQS, SNS, and EventBridge are messaging and event services.
 
 ## 2. STS
 
-Security Token Service。IAM Roleを引き受けて、一時的なAWS credentialをもらうための入口。
+AWS Security Token Service is commonly used to assume an IAM role and obtain temporary AWS credentials:
 
 ```text
-ECS Task
-  -> STS AssumeRole
-  -> AccessKeyId / SecretAccessKey / SessionToken
-  -> S3やDynamoDBを呼ぶ
+ECS task → STS AssumeRole → access key + secret + session token → S3 or DynamoDB
 ```
 
-外部IdPのtokenを持ち込む `AssumeRoleWithWebIdentity` もSTS。逆にAWSから外部へJWTを出す `GetWebIdentityToken` もSTS。
+STS supports flows that consume an external identity token, such as `AssumeRoleWithWebIdentity`. AWS also documents `GetWebIdentityToken`, which issues a JWT from AWS for an external verifier. It is important to distinguish the direction of the token flow.
 
-認証・認可の言葉で言えば、STSは**委譲と一時credential発行**の部品。
-
-### 2.1 向きに注意する
+### 2.1 Check the direction
 
 ```text
-AWSへ入る
-  外部IdPのID Token
-    -> STS AssumeRoleWithWebIdentity
-    -> IAM Roleの一時credential
+Into AWS:
+  external identity provider token
+    → STS AssumeRoleWithWebIdentity
+    → temporary credentials for an IAM role
 
-AWSから出る
-  IAM Roleの一時credential
-    -> STS GetWebIdentityToken
-    -> AWS発行のJWT
-    -> 外部サービス
+From AWS:
+  AWS role credentials
+    → STS GetWebIdentityToken
+    → AWS-issued JWT
+    → external service
 ```
 
-どちらもWeb Identity Tokenと呼ばれることがあるので、名前だけで判断せず、issuer、verifier、`sub`、`aud`を見る。
+Both directions may be described using the words “web identity token.” Check issuer, verifier, subject (`sub`), and audience (`aud`) rather than inferring the flow from the operation’s name. `GetWebIdentityToken` is a preview capability; verify current availability and limits before adopting it.
+
+In authentication and authorization terms, STS is the component for delegation and temporary credential issuance.
 
 ## 3. SQS
 
-仕事の待ち行列。送る側と処理する側を切り離す。
+Amazon SQS is a work queue that decouples the producer from the worker.
 
 ```text
-API -> SQS -> worker
-       [job A][job B][job C]
+API → SQS → worker
+       [job A] [job B] [job C]
 ```
 
-workerが落ちてもjobはqueueに残る。処理が遅ければqueueが溜まり、workerを増やして捌く。
+If a worker stops, messages remain in the queue. If processing falls behind, the queue grows and workers can be scaled to catch up.
 
-### 3.1 受け取り方
+### 3.1 Receiving messages
 
-SQSはpull型。workerがqueueへmessageを取りに行く。
+SQS is normally pull-based: a worker requests messages from the queue. A received message becomes temporarily invisible to other consumers for its visibility timeout. The worker deletes it after successful processing. If it fails and does not delete the message, it can become visible again after the timeout.
+
+### 3.2 Delivery guarantees and failure handling
+
+- Standard queues provide at-least-once delivery, so the same job can arrive more than once. Make processing idempotent.
+- Standard queues do not guarantee ordering. FIFO queues preserve ordering within message groups and support deduplication over a five-minute deduplication interval.
+- FIFO deduplication does not make arbitrary application-side effects exactly once if a consumer fails after performing an effect. Make retries safe.
+- Messages that repeatedly fail can be sent to a dead-letter queue for investigation and controlled redrive.
+
+SQS is a place to retain and line up work for later processing.
+
+## 4. Publish/subscribe
+
+Publish/subscribe (Pub/Sub) is a messaging pattern, not a product name. A publisher sends to a topic or intermediary; subscribers register interest. The intermediary means the publisher does not need to know every subscriber or how many there are.
+
+With direct API calls, an order service must know every recipient:
 
 ```text
-worker -> SQS queueからmessageを取り出す
+Order service → inventory API
+Order service → email API
+Order service → analytics API
 ```
 
-処理中はvisibility timeoutの間、他のworkerから見えにくくなる。処理に成功したらmessageを削除する。失敗して削除されなければ、後で再び見えるようになる。
-
-### 3.2 大事な性質
+With Pub/Sub, the service publishes once and subscribers can be added independently:
 
 ```text
-基本はat-least-once
-  同じjobが2回届く可能性がある
-  だから処理は冪等にする必要がある
-
-順序は通常queueでは保証されない
-  FIFO queueなら順序と重複排除を強くできる
+Order service → topic → inventory
+                      → email
+                      → analytics
 ```
 
-何度も失敗するmessageは、dead-letter queueへ逃がして後で調べる。
+The defining idea is that publishers do not directly know subscribers. Whether subscribers pull or receive pushed deliveries depends on the implementation.
 
-SQSは「後でやる仕事を失わずに並べる箱」。
-
-## 4. Pub/Sub
-
-Pub/Subは製品名ではなく、送り方のパターン。Publish / Subscribeの略。
-
-```text
-Publisher
-  特定のtopicへ投げておく
-
-Subscriber
-  そのtopicを見ておく、または購読登録しておく
-```
-
-真ん中にtopicという中継点があるので、PublisherはSubscriberが誰か、何人いるかを知らなくていい。
-
-普通のAPI呼び出しだと、注文サービスが相手を全部知って順番に呼ぶ。
-
-```text
-注文サービス -> 在庫API
-注文サービス -> メールAPI
-注文サービス -> 分析API
-```
-
-Pub/Subだと、注文サービスはtopicへ1回投げるだけ。受け取りたい側が後から増えても、送る側は変えなくていい。
-
-```text
-注文サービス -> topic -> 在庫
-                    -> メール
-                    -> 分析
-```
-
-### 4.1 取り出すのか、配られるのか
-
-Pub/Subの本質は、受け取り方ではなく、**PublisherがSubscriberを直接知らなくていいこと**。取り出すか配られるかは実装で変わる。
-
-```text
-SNS           topicからSubscriberへ配る
-Kafka         Subscriberがtopicのログを読みに行く
-Redis Pub/Sub 購読中の相手へその場で流す。聞いてない分は消える
-```
+| System | Delivery behavior |
+| --- | --- |
+| SNS | Pushes to subscribers |
+| Kafka | Subscribers read a topic log |
+| Redis Pub/Sub | Sends to current subscribers; messages are not retained for later listeners |
 
 ## 5. SNS
 
-Simple Notification Service。AWSのPub/Subサービスで、1つのmessageを複数の購読者へ配る。
+Amazon Simple Notification Service (SNS) is an AWS Pub/Sub service. It distributes one publication to multiple subscribers.
 
 ```text
-注文完了
-  -> SNS topic
-       -> SQS: 在庫処理
-       -> Lambda: メール送信
-       -> HTTPS endpoint: 外部通知
+Order completed
+  → SNS topic
+      → SQS: inventory processing
+      → Lambda: send email
+      → HTTPS endpoint: external notification
 ```
 
-SQSが「1つの仕事を誰か1人が処理する」なら、SNSは「1つの出来事をみんなへ知らせる」。
+If SQS is “one worker handles a unit of queued work,” SNS is “notify all subscribed destinations about an event.”
 
-### 5.1 受け取り方
+### 5.1 Push delivery
 
-SNSの場合は、取り出すのではなく配られる。
+SNS pushes deliveries; subscribers do not poll the topic. A subscriber registers where notifications should be sent, such as Lambda, SQS, or an HTTPS endpoint.
 
-```text
-Publisher -> SNS topic -> Subscriberへpush
-```
+### 5.2 Combining SNS and SQS
 
-Subscriberは「このtopicの通知をここへ送って」と登録しておく。messageが来たらSNSがLambda、SQS、HTTPS endpointなどへ送る。
+SNS distributes; SQS retains work so a worker can process it at its own pace. For important work, placing SQS behind SNS protects against a consumer being unavailable at delivery time and gives each consumer an independent backlog and retry path.
 
-### 5.2 SQSとの組み合わせ
+### 5.3 Subscription filtering
 
-よくある形はSNS -> SQS。
-
-```text
-SNS  配る
-SQS  溜めて、workerが確実に処理する
-```
-
-配るだけでは受け手が落ちている間に困るので、重要な処理ではSQSを挟んでqueueに残す。
-
-### 5.3 条件で絞ることもできる
-
-SNSでもfilter policyを使えば、購読者ごとに受け取るmessageを絞れる。ただし本業はfan-outで、複雑なroutingの制御盤ではない。
+SNS filter policies can restrict which messages each subscription receives. Filtering is useful for fan-out, but SNS is not usually a complex routing control plane. Keep authorization and validation in the receiving application as well.
 
 ## 6. EventBridge
 
-出来事のルーター。eventの中身を見て、条件に合うtargetへ振り分ける。
+Amazon EventBridge is an event router. It examines event contents and sends matching events to targets.
 
 ```text
-event: order.completed, amount=10000
-  -> rule: amount >= 10000
-  -> Lambda / SQS / Step Functions
+Event: order.completed, amount = 10000
+  → rule: amount >= 10000
+  → Lambda / SQS / Step Functions
 ```
 
-AWSサービスの状態変化を受けたり、SaaSや自前アプリのeventを集めたりできる。定期実行の入口として使われることもあるが、現在はEventBridge Schedulerという別部品もある。
+EventBridge can receive AWS service state changes, SaaS events, and events from applications. It is also used for scheduled work, although EventBridge Scheduler is a distinct service for scheduling.
 
-### 6.1 真ん中にあるもの
-
-```text
-SNS
-  topicがある
-  Publisherはtopicへ投げる
-  Subscriberはtopicを購読する
-  基本は来たmessageを購読者へ配る
-
-EventBridge
-  event busとruleがある
-  Publisherはeventをbusへ投げる
-  ruleがeventの中身を見て、合うtargetへ送る
-```
-
-一行なら、**SNSはtopicへ投げて配る、EventBridgeはbusへ投げてruleで振り分ける**。
-
-## 7. SNSとEventBridgeの違い
-
-どちらもPub/Subっぽく、どちらもfan-outと条件分岐ができる。
-
-EventBridgeでも1つのeventを複数targetへ配れるし、条件ごとに違うtargetへも送れる。SNSでもfilter policyで購読者ごとにmessageを絞れる。
-
-```text
-SNS topic: order-completed
-  -> 在庫SQS
-  -> メールLambda
-  -> 分析SQS
-  全員へ同じ通知を配る
-
-EventBridge bus
-  rule A: amount >= 10000 -> 審査Lambda
-  rule B: country != JP   -> 海外配送SQS
-  rule C: source = aws.ec2 -> 監視Lambda
-  中身で行き先を変える
-```
-
-本当に分かれるのは周辺機能。
+### 6.1 What sits in the middle
 
 ```text
 SNS
-  大量fan-out
-  モバイルpush、SMS、email通知
-  topic中心の単純な配布
+  topic → publisher sends to the topic → subscribers receive the publication
+  primary emphasis: distribute a message to subscribers
 
 EventBridge
-  AWSサービスの状態変化
-  event内容によるrule matching
-  archive / replay
-  targetへの入力変換
-  SaaSや他アカウントのevent連携
+  event bus + rules → publisher sends an event to the bus → matching targets receive it
+  primary emphasis: match event contents and route to targets
 ```
 
-普通のアプリeventなら、どちらでも作れる場面が多い。
+In brief: SNS publishes to a topic and distributes; EventBridge publishes to a bus and routes through rules.
 
-## 8. 選び方
+## 7. SNS and EventBridge compared
+
+Both can fan out and filter. EventBridge can send one event to several targets or route different event patterns to different targets. SNS subscription filter policies can select messages for each subscriber.
+
+Their surrounding features and primary models differ:
+
+| SNS | EventBridge |
+| --- | --- |
+| High-volume fan-out | AWS service state changes and application events |
+| Mobile push, SMS, and email notifications | Rule matching against event fields |
+| Topic-centered distribution | Event bus and rule-centered routing |
+| Subscription filtering | Archive and replay, input transformation, SaaS and cross-account event integration |
+
+For an ordinary application event, either service may work. Choose by the event sources, routing rules, replay needs, and delivery behavior rather than by the word “Pub/Sub.”
+
+Example: SNS can send the same order-completed notice to inventory, email, and analytics subscribers. EventBridge can route high-value orders to a review Lambda, non-Japan orders to an international-shipping queue, and EC2 state changes to a monitoring target.
+
+## 8. Selection guide
+
+| Question | Starting point |
+| --- | --- |
+| Which identity may call an AWS API? | STS and IAM role assumption |
+| Must work be retained until a worker processes it? | SQS |
+| Must one event be delivered to several subscribers? | SNS |
+| Must event content determine the destination? | EventBridge |
+| Must AWS service state changes be routed? | EventBridge |
+| Is simple high-volume fan-out the main requirement? | SNS |
+
+Separate the questions in order: is this an identity concern, queued work, a notification to several subscribers, or an event whose contents decide its route?
+
+## 9. Common combinations
 
 ```text
-誰としてAWSを呼べるか決めたい       STS
-仕事を失わず後で処理したい          SQS
-出来事を複数へ知らせたい            SNS
-出来事の内容で行き先を変えたい      EventBridge
-AWSの状態変化を拾いたい             EventBridge
-大量の単純なfan-outをしたい         SNS
+EventBridge → SQS → worker
+  Route by event contents, then retain work for a worker.
+
+SNS → SQS → worker
+  Fan out to independent consumers, each with its own queue.
+
+EventBridge → SNS → multiple endpoints
+  Match an AWS state change and distribute it as a notification.
+
+Temporary credentials from STS → SQS / SNS / EventBridge API
+  Identity and message/event delivery are separate layers.
 ```
 
-迷ったら、まず問いを分ける。
+## 10. Operational notes
 
-```text
-これはidentityの問題か？
-  STS
+- Design for duplicates and ordering. Standard SQS queues are at-least-once; make processing idempotent.
+- SNS delivery does not prove that a subscriber completed business processing. Use SQS and a dead-letter path when durable downstream processing is required.
+- EventBridge rules become difficult to reason about when patterns multiply. Give rules clear names and maintain an explicit event schema.
+- STS does not carry messages. It supplies the identity used to call SQS, SNS, or EventBridge APIs.
+- Set retries and dead-letter behavior for each target. Delivery settings and limits vary by target service.
 
-これは「後で処理する仕事」か？
-  SQS
+## 11. Official documentation
 
-これは「みんなへ知らせる出来事」か？
-  SNS
-
-これは「内容で振り分ける出来事」か？
-  EventBridge
-```
-
-## 9. よくある組み合わせ
-
-```text
-EventBridge -> SQS -> worker
-  条件で振り分けた後、queueに溜めて処理する
-
-SNS -> SQS -> worker
-  複数へ配った後、各受け手がqueueで確実に処理する
-
-EventBridge -> SNS -> 複数endpoint
-  AWSの状態変化を拾って、通知として配る
-
-STSで得た一時credential -> SQS / SNS / EventBridge API
-  identityとmessage/eventは別層
-```
-
-## 10. 注意
-
-- SQS、SNS、EventBridgeは、どれも重複や順序の扱いを設計で確認する必要がある。特にSQSの通常queueはat-least-once前提で、処理を冪等にする。
-- SNSで配ったからといって、受け手が処理完了したわけではない。確実な処理が必要ならSQSやdead-letter queueを考える。
-- EventBridgeのruleは便利だが、条件が増えると「どのeventがどこへ行くか」が見えにくくなる。ruleの命名とevent schemaを雑にしない。
-- STSはmessageを運ぶ部品ではない。SQSやSNSを呼ぶ権限を得るためのidentity側の部品。
+- [STS AssumeRole](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)
+- [SQS FIFO exactly-once processing](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-exactly-once-processing.html)
+- [Amazon SQS visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html)
+- [Amazon SNS message filtering](https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html)
+- [Amazon EventBridge rules](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rules.html)

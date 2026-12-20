@@ -58,7 +58,7 @@ ja_url: /ja/
         <p class="eyebrow" id="result-kicker">Candidate pattern</p>
         <h3 id="result-title">Transit Gateway</h3>
         <p id="result-summary"></p>
-        <a id="result-link" class="result-link" href="{{ '/docs/en/aws-vpc-networking.html' | relative_url }}">Open the related note <span aria-hidden="true">→</span></a>
+        <a id="result-link" class="result-link" href="{{ '/docs/aws-vpc-networking.html' | relative_url }}">Open the related note <span aria-hidden="true">→</span></a>
         <p class="decision-note" id="result-note"></p>
       </div>
       <svg id="architecture-diagram" class="architecture" viewBox="0 0 960 330" role="img" aria-labelledby="diagram-title diagram-desc" xmlns="http://www.w3.org/2000/svg">
@@ -79,12 +79,12 @@ ja_url: /ja/
     </div>
   </div>
   <div class="symptom-list">
-    <a class="symptom" href="{{ '/docs/en/aws-vpc-networking.html#141-start-from-the-symptom' | relative_url }}"><span>DNS fails or returns a public IP</span><span>DNS settings →</span></a>
-    <a class="symptom" href="{{ '/docs/en/aws-vpc-networking.html#141-start-from-the-symptom' | relative_url }}"><span>TCP connection times out</span><span>Routes and filters →</span></a>
-    <a class="symptom" href="{{ '/docs/en/aws-vpc-networking.html#141-start-from-the-symptom' | relative_url }}"><span>TLS fails after connecting</span><span>TLS and names →</span></a>
-    <a class="symptom" href="{{ '/docs/en/aws-vpc-networking.html#141-start-from-the-symptom' | relative_url }}"><span>Traffic works in one direction only</span><span>Return path and NACL →</span></a>
-    <a class="symptom" href="{{ '/docs/en/ecs-and-app-runner.html#16-fargate-network-reachability' | relative_url }}"><span>A Fargate task cannot reach an AWS API</span><span>Task role and endpoint →</span></a>
-    <a class="symptom" href="{{ '/docs/en/aws-vpc-networking.html#145-privatelink-is-unreachable' | relative_url }}"><span>A PrivateLink endpoint is unavailable</span><span>Acceptance and DNS →</span></a>
+    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#11-troubleshooting' | relative_url }}"><span>DNS fails or returns a public IP</span><span>DNS settings →</span></a>
+    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#11-troubleshooting' | relative_url }}"><span>TCP connection times out</span><span>Routes and filters →</span></a>
+    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#11-troubleshooting' | relative_url }}"><span>TLS fails after connecting</span><span>TLS and names →</span></a>
+    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#11-troubleshooting' | relative_url }}"><span>Traffic works in one direction only</span><span>Return path and NACL →</span></a>
+    <a class="symptom" href="{{ '/docs/ecs-and-app-runner.html#1-what-ecs-does' | relative_url }}"><span>A Fargate task cannot reach an AWS API</span><span>Task role and endpoint →</span></a>
+    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#5-aws-privatelink' | relative_url }}"><span>A PrivateLink endpoint is unavailable</span><span>Acceptance and DNS →</span></a>
   </div>
 </section>
 
@@ -115,37 +115,37 @@ ja_url: /ja/
       <div class="tag-row"><span class="tag">Networking</span><span class="tag">Design and troubleshooting</span></div>
       <h3>VPC networking</h3>
       <p>VPC basics, connection patterns, Direct Connect, reference architectures, and symptom-led troubleshooting.</p>
-      <a href="{{ '/docs/en/aws-vpc-networking.html' | relative_url }}">Open note →</a>
+      <a href="{{ '/docs/aws-vpc-networking.html' | relative_url }}">Open note →</a>
     </article>
     <article class="note-card" data-category="compute" data-search="ecs task fargate app runner express mode container service cluster iam network">
       <div class="tag-row"><span class="tag">Compute</span><span class="tag">Runtime and deployment</span></div>
       <h3>ECS and App Runner</h3>
       <p>Tasks, services, Fargate networking, and the operating boundaries of App Runner and ECS Express Mode.</p>
-      <a href="{{ '/docs/en/ecs-and-app-runner.html' | relative_url }}">Open note →</a>
+      <a href="{{ '/docs/ecs-and-app-runner.html' | relative_url }}">Open note →</a>
     </article>
     <article class="note-card" data-category="data" data-search="rds dynamodb redis database sql key query gsi consistency transaction">
       <div class="tag-row"><span class="tag">Data</span><span class="tag">Data models</span></div>
       <h3>RDS and DynamoDB</h3>
       <p>Choose by access pattern, data model, consistency, operations, and cost.</p>
-      <a href="{{ '/docs/en/rds-vs-dynamodb.html' | relative_url }}">Open note →</a>
+      <a href="{{ '/docs/rds-vs-dynamodb.html' | relative_url }}">Open note →</a>
     </article>
     <article class="note-card" data-category="messaging" data-search="sts sqs sns eventbridge pubsub queue topic routing message event">
       <div class="tag-row"><span class="tag">Messaging and events</span><span class="tag">Asynchronous systems</span></div>
       <h3>STS / SQS / SNS / EventBridge</h3>
       <p>Temporary credentials, queues, Pub/Sub, event routing, and common combinations.</p>
-      <a href="{{ '/docs/en/sts-sqs-sns-eventbridge.html' | relative_url }}">Open note →</a>
+      <a href="{{ '/docs/sts-sqs-sns-eventbridge.html' | relative_url }}">Open note →</a>
     </article>
     <article class="note-card" data-category="identity" data-search="iam role policy trust assume passrole confused deputy task workload identity">
       <div class="tag-row"><span class="tag">Identity</span><span class="tag">Authentication and authorization</span></div>
       <h3>IAM roles and policies</h3>
       <p>Separate trust policies, permissions, PassRole, and resource policies.</p>
-      <a href="{{ '/docs/en/iam-role-and-policy.html' | relative_url }}">Open note →</a>
+      <a href="{{ '/docs/iam-role-and-policy.html' | relative_url }}">Open note →</a>
     </article>
     <article class="note-card" data-category="cost" data-search="cost pricing ec2 ecs eks nat gateway transfer savings plans spot estimate">
       <div class="tag-row"><span class="tag">Cost</span><span class="tag">Estimation</span></div>
       <h3>AWS cost model</h3>
       <p>Build estimates from capacity, availability, data movement, operations, and commitments.</p>
-      <a href="{{ '/docs/en/aws-cost-model.html' | relative_url }}">Open note →</a>
+      <a href="{{ '/docs/aws-cost-model.html' | relative_url }}">Open note →</a>
     </article>
     <p class="empty-state" id="no-notes" hidden>No notes match these filters.</p>
   </div>
