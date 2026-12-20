@@ -1,7 +1,9 @@
 ---
 layout: default
 title: IAM RoleとPolicy
-permalink: /docs/iam-role-and-policy.html
+permalink: /ja/docs/iam-role-and-policy.html
+lang: ja
+en_url: /docs/en/iam-role-and-policy.html
 ---
 
 # IAM RoleとPolicy

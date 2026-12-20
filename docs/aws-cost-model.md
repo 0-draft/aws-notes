@@ -1,7 +1,9 @@
 ---
 layout: default
 title: AWSコストの考え方
-permalink: /docs/aws-cost-model.html
+permalink: /ja/docs/aws-cost-model.html
+lang: ja
+en_url: /docs/en/aws-cost-model.html
 ---
 
 # AWSコストの考え方

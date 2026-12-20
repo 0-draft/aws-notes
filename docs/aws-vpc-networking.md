@@ -1,7 +1,9 @@
 ---
 layout: default
 title: AWS VPCネットワーク詳細
-permalink: /docs/aws-vpc-networking.html
+permalink: /ja/docs/aws-vpc-networking.html
+lang: ja
+en_url: /docs/en/aws-vpc-networking.html
 ---
 
 # AWS VPCネットワーク詳細

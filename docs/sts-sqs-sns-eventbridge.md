@@ -1,7 +1,9 @@
 ---
 layout: default
 title: STS / SQS / SNS / EventBridge
-permalink: /docs/sts-sqs-sns-eventbridge.html
+permalink: /ja/docs/sts-sqs-sns-eventbridge.html
+lang: ja
+en_url: /docs/en/sts-sqs-sns-eventbridge.html
 ---
 
 # STS / SQS / SNS / EventBridge

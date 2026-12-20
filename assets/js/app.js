@@ -1,4 +1,5 @@
 (() => {
+  const locale = document.body.dataset.locale === "ja" ? "ja" : "en";
   const noteCards = [...document.querySelectorAll(".note-card")];
   const search = document.querySelector("#note-search");
   const category = document.querySelector("#note-category");
@@ -6,11 +7,11 @@
 
   if (search && category) {
     const filterNotes = () => {
-      const query = search.value.trim().toLocaleLowerCase("ja");
+      const query = search.value.trim().toLocaleLowerCase(locale);
       const selected = category.value;
       let visible = 0;
       noteCards.forEach((card) => {
-        const text = `${card.textContent} ${card.dataset.search}`.toLocaleLowerCase("ja");
+        const text = `${card.textContent} ${card.dataset.search}`.toLocaleLowerCase(locale);
         const matches = (selected === "all" || card.dataset.category === selected) && text.includes(query);
         card.hidden = !matches;
         if (matches) visible += 1;
@@ -68,6 +69,13 @@
     },
   };
 
+  const englishModels = {
+    vpc: { title: "Transit Gateway", summary: "For connectivity to multiple services, a Transit Gateway can centralize routes. Compare peering for a small, one-to-one connection without an existing hub.", note: "Check forward and return VPC routes, TGW route-table associations and propagation, and overlapping CIDRs.", nodes: ["Source VPC", "Transit Gateway", "Service VPC"], borders: ["Source VPC", "Transit Gateway", "Service VPC"] },
+    service: { title: "PrivateLink", summary: "Expose only a service entry point instead of routing the consumer to the provider VPC. The provider creates an endpoint service; the consumer creates an interface endpoint.", note: "PrivateLink works with overlapping CIDRs. Check the NLB, allowed principals, connection acceptance, endpoint DNS, and security groups on both sides.", nodes: ["Consumer VPC", "Interface Endpoint", "NLB", "API targets"], borders: ["Consumer VPC", "AWS PrivateLink", "Provider VPC"] },
+    "onprem-s3": { title: "Direct Connect + S3 interface endpoint", summary: "Connect the on-premises network to AWS with Direct Connect and route through a Transit Gateway to an S3 interface endpoint.", note: "Check BGP prefixes in both directions, endpoint DNS through Resolver, endpoint/IAM/bucket policies, and redundant-link failover.", nodes: ["Upload worker", "On-prem router", "Direct Connect", "TGW", "S3 endpoint", "S3"], borders: ["On premises", "AWS network", "AWS service"] },
+    "aws-service": { title: "VPC endpoint", summary: "For VPC access to an AWS service, choose an interface or gateway endpoint based on service support and the required path.", note: "For interface endpoints, check ENIs, security groups, private DNS, and cost. For gateway endpoints, check supported services and route-table associations.", nodes: ["Application", "VPC endpoint", "AWS service"], borders: ["Application VPC", "AWS service"] },
+  };
+
   const svgElement = (name, attrs, text) => {
     const element = document.createElementNS("http://www.w3.org/2000/svg", name);
     Object.entries(attrs).forEach(([key, value]) => element.setAttribute(key, value));
@@ -78,8 +86,8 @@
   const drawDiagram = (model) => {
     diagram.replaceChildren();
     diagram.append(
-      svgElement("title", { id: "diagram-title" }, `${model.title}の構成図`),
-      svgElement("desc", { id: "diagram-desc" }, `${model.nodes.join("から")}へ向かう通信の流れとネットワーク境界を示します。`),
+      svgElement("title", { id: "diagram-title" }, locale === "ja" ? `${model.title}の構成図` : `${model.title} architecture diagram`),
+      svgElement("desc", { id: "diagram-desc" }, locale === "ja" ? `${model.nodes.join("から")}へ向かう通信の流れとネットワーク境界を示します。` : `Traffic flow from ${model.nodes.join(" through ")} and its network boundaries.`),
     );
 
     const count = model.nodes.length;
@@ -157,7 +165,7 @@
     arrow.append(svgElement("path", { d: "M 0 0 L 10 5 L 0 10 z", fill: "#526477" }));
     marker.append(arrow);
     diagram.insertBefore(marker, diagram.children[2] || null);
-    diagram.append(svgElement("text", { x: 480, y: 302, fill: "#586474", "font-size": 12, "text-anchor": "middle" }, "通信の方向 →"));
+    diagram.append(svgElement("text", { x: 480, y: 302, fill: "#586474", "font-size": 12, "text-anchor": "middle" }, locale === "ja" ? "通信の方向 →" : "Traffic direction →"));
   };
 
   const updateArchitecture = () => {
@@ -166,6 +174,8 @@
     const hasHub = document.querySelector("#hub-exists").value;
     let model = cases[useCase];
 
+    if (locale === "en") model = { ...model, ...englishModels[useCase] };
+
     if (useCase === "vpc" && overlap === "yes") {
       model = {
         ...cases.service,
@@ -173,6 +183,7 @@
         summary: "CIDRが重複したVPC同士は通常のIP routingで接続できません。複数サービスへの接続が必要ならCIDR再設計を検討し、単一サービスならPrivateLinkを候補にします。",
         note: "PeeringやTGWへ接続する前に、全社CIDR割当と既存routeを確認します。PrivateLinkでは接続元へサービス単位の入口を作ります。",
       };
+      if (locale === "en") Object.assign(model, { title: "Resolve CIDR overlap or use PrivateLink", summary: "VPCs with overlapping CIDRs cannot use ordinary IP routing between them. For several services, consider CIDR redesign; for one service, consider PrivateLink.", note: "Check the organization-wide CIDR allocation and existing routes before choosing peering or TGW. PrivateLink provides a service-specific entry point." });
     } else if (useCase === "vpc" && overlap === "unknown") {
       model = {
         ...cases.vpc,
@@ -180,6 +191,7 @@
         summary: "PeeringとTransit Gatewayで通常のIP routingを行う場合は、接続するCIDRが重複していないことが前提です。CIDR台帳と既存routeを確認します。",
         note: "CIDRが重複していれば再設計またはPrivateLinkを検討します。重複せず既存TGWがあれば、中央の接続方針を優先して確認します。",
       };
+      if (locale === "en") Object.assign(model, { title: "Check CIDR overlap before choosing", summary: "Ordinary IP routing through peering or Transit Gateway requires non-overlapping CIDRs. Review the address inventory and existing routes first.", note: "If ranges overlap, consider redesign or PrivateLink. If they do not and a TGW exists, start with its central connectivity policy." });
     } else if (useCase === "vpc" && hasHub === "no") {
       model = {
         ...cases.vpc,
@@ -189,12 +201,14 @@
         borders: ["接続元VPC", "AWS network", "サービスVPC"],
         colors: ["#527da8", "#ec7211", "#527da8"],
       };
+      if (locale === "en") Object.assign(model, { title: "Compare VPC peering", summary: "Peering can fit a small number of one-to-one VPC connections. Compare Transit Gateway as the number of networks and routes grows.", note: "Check both VPC route tables, non-overlapping CIDRs, and the return path.", nodes: ["Source VPC", "VPC peering", "Service VPC"], borders: ["Source VPC", "AWS network", "Service VPC"] });
     }
 
     document.querySelector("#result-title").textContent = model.title;
     document.querySelector("#result-summary").textContent = model.summary;
     document.querySelector("#result-note").textContent = model.note;
-    document.querySelector("#result-link").href = `${document.querySelector("#result-link").href.split("/docs/")[0]}/docs/${model.href}`;
+    const base = document.querySelector("#result-link").href.split("/docs/")[0];
+    document.querySelector("#result-link").href = `${base}/docs/${locale === "ja" ? "" : "en/"}${model.href}`;
     drawDiagram(model);
   };
 

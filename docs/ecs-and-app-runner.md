@@ -1,7 +1,9 @@
 ---
 layout: default
 title: ECSとApp Runner
-permalink: /docs/ecs-and-app-runner.html
+permalink: /ja/docs/ecs-and-app-runner.html
+lang: ja
+en_url: /docs/en/ecs-and-app-runner.html
 ---
 
 # ECSとApp Runner

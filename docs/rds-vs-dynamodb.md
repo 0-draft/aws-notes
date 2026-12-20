@@ -1,7 +1,9 @@
 ---
 layout: default
 title: RDS vs DynamoDB
-permalink: /docs/rds-vs-dynamodb.html
+permalink: /ja/docs/rds-vs-dynamodb.html
+lang: ja
+en_url: /docs/en/rds-vs-dynamodb.html
 ---
 
 # RDS vs DynamoDB
