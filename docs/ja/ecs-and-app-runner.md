@@ -14,18 +14,17 @@ en_url: /docs/ecs-and-app-runner.html
 
 ## 0. 概要
 
-> **ECSは、containerのdesired stateを維持するcontroller。  
-> App Runnerは、入口、TLS、autoscaling、deployまで全部包んだもの。**
+> **ECSは、containerのdesired stateを維持するcontrollerである。 App Runnerは、入口、TLS、autoscaling、deployの設定をAWSが管理する。**
 
-ECSはTask DefinitionやServiceでいろいろ定義しないといけない。その代わり、network、IAM、入口の境界が全部見える。
+ECSではTask DefinitionやServiceに必要な設定を定義する。network、IAM、入口の範囲を個別に確認できる。
 
-App Runnerはその定義をAWSが裏でやる。楽だが、細かい境界は触れない。
+App Runnerではこれらの設定をAWSが管理する。個別設定の範囲にはサービス固有の制約がある。
 
 ```text
-App Runner       家具付き賃貸
-ECS Express Mode 最初は自動生成、後から中身を触れる
-ECS Fargate      間取りと設備を自分で選ぶ賃貸
-EKS              建物の運用基盤ごと借りる
+App Runner       アプリ実行、入口、TLS、scaling、deploymentを管理
+ECS Express Mode ECS/Fargate、ALB、scaling、networkを自動構成
+ECS on Fargate   Taskとnetworkを定義し、server管理をAWSへ委ねる
+EKS              Kubernetes control planeとworkerの構成を運用
 ```
 
 ### 図で見る全体像
@@ -37,8 +36,8 @@ EKS              建物の運用基盤ごと借りる
 ### 章立て
 
 ```text
-0 全体像と一行
-1 ECSの本質
+0 全体像
+1 ECSの動作モデル
 2 App Runnerとの違い
 3 移行案件での見方
 4 よくある誤解
@@ -47,9 +46,9 @@ EKS              建物の運用基盤ごと借りる
 
 ---
 
-## 1. ECSの本質
+## 1. ECSの動作モデル
 
-ECSの本質は、**containerのdesired stateを維持するcontroller**である。
+ECSは、**宣言されたdesired stateに照らしてcontainerのTask群を維持するcontroller**である。
 
 「このcontainerを3個、AZに分散して動かし続けて」と宣言すると、落ちたTaskを入れ替え、deploy時には新旧を入れ替える。
 
@@ -63,7 +62,7 @@ Task
   KubernetesのPodに近い
 
 Service
-  Taskを何個維持するか
+  Taskの維持数
   deploy、health check、ALB連携、autoscaling
   KubernetesのDeploymentに近い
 
@@ -71,7 +70,7 @@ Cluster
   ServiceやTaskを置く論理的な入れ物
 ```
 
-ここで一番混ざるのがServiceである。ECS Serviceは入口ではなく、**Task群を維持する管理単位**である。入口はALBが持つ。
+Serviceとの混同に注意する。ECS Serviceは入口ではなく、**Task群を維持する管理単位**である。入口にはALBなどを利用する。
 
 ```text
 client
@@ -124,9 +123,9 @@ Serviceでは、主に次を定義する。
 - autoscaling
 - Task配置の考え方
 
-つまり「何個維持するか、どのsubnetとSGに入れるか、ALBへどうつなぐか」を定義する。
+つまり、維持するTask数、subnetとSG、ALB Target Groupとの連携を定義する。
 
-面倒ではあるが、その分、境界が全部見える。エンジニアとして設計を説明するには、むしろこの形が合っている。
+設定項目は多いが、network、IAM、ingressの範囲を個別に確認できる。これらの条件を明示する必要がある構成に適している。
 
 ### 1.3 FargateはECSそのものではない
 
@@ -214,7 +213,7 @@ Taskが起動しない場合は、ECR認証、image pull、Execution Role、Logs
 
 ## 2. App Runnerとの違い
 
-App Runnerは、ECS Fargate的なcontainer実行の上に、入口、TLS、autoscaling、deployまで全部包んだものである。
+App Runnerはcontainer実行に加え、ingress、TLS、autoscaling、deploymentを管理する。
 
 ```text
 App Runner
@@ -231,7 +230,7 @@ ECS Fargate
   部品は増えるが、境界を説明しやすい
 ```
 
-App Runnerは小さいHTTP APIを速く出すには楽である。ただし、別VPC、別アカウント、PrivateLink、SG、IAM Roleの境界が大事になると、隠れている部分が逆に邪魔になる。
+App Runnerは小規模なHTTP APIを短い手順で公開できる。一方、別VPC、別アカウント、PrivateLink、SG、IAM Roleを細かく設定する要件では、サービスが管理する範囲が制約となる。
 
 ### 2.1 現在の位置づけ
 
@@ -241,7 +240,7 @@ AWSは移行先としてAmazon ECS Express Modeを推している。
 
 ### 2.2 ECS Express Mode
 
-ECS Express Modeは、App Runner的な楽さを持ちながら、裏のECSやALB resourceには後から触れる中間型である。
+ECS Express Modeは、初期構成を自動化しつつ、ECSやALBのresourceを利用者が確認、変更できる方式である。
 
 container imageと2つのIAM Roleを渡すと、ECSが次を自動で用意する。
 
@@ -257,8 +256,8 @@ Express Mode自体に追加料金はなく、裏で作られたAWS resourceの�
 整理すると次になる。
 
 ```text
-App Runner       楽だが閉じていく
-ECS Express Mode 楽な入口、裏はECS
+App Runner       既存顧客は継続利用可能。新規顧客への提供は終了
+ECS Express Mode 初期構成を自動化し、ECS resourceを利用者が管理
 ECS Fargate      自分で組む本命
 ```
 
@@ -319,7 +318,7 @@ Kubernetesの汎用platformやaddon ecosystemが要る
 
 ### 4.3 App RunnerはECSより新しいから上位互換である
 
-違う。App Runnerは抽象度が高く楽だが、networkやALBの制御は弱い。しかも新規顧客向けには閉じている。
+異なる。App RunnerはnetworkやALBの詳細をAWSが管理する。新規顧客への提供は終了しており、既存顧客は継続利用できる。
 
 ### 4.4 AWS独自のものを使うと設計を説明できない
 

@@ -52,6 +52,7 @@ These multipliers usually matter more than a small difference in a single unit r
 7. Network price references
 8. Compute price references
 9. Building a reviewable estimate
+10. Official references
 
 ## 1. Reserved capacity and utilization
 
@@ -104,6 +105,7 @@ Network design is also cost design:
 - Cross-Region traffic is more expensive.
 - Internet egress adds transfer charges.
 - NAT, Transit Gateway, PrivateLink, and VPC Lattice can each add processing charges.
+- Direct Connect charges depend on port capacity and connection type, plus outbound data transfer under pay-as-you-go pricing; provider circuit charges may also apply.
 
 Gateway endpoints for S3 and DynamoDB avoid NAT processing and have no endpoint hourly charge. Interface endpoints have hourly and data-processing charges, but can cost less than NAT for some traffic profiles. Compare the whole path, including endpoint placement and cross-AZ traffic.
 
@@ -250,6 +252,10 @@ ALB and NLB capacity-unit charges are additional.
 
 Charges can stack. Traffic sent to the internet through NAT can incur both NAT processing and internet transfer charges.
 
+### 7.3 Direct Connect
+
+Pay-as-you-go Direct Connect billing includes port hours and data transfer out (DTO). Port-hour rates depend on capacity and whether the connection is dedicated or hosted. DTO depends on the source AWS Region and Direct Connect location; inbound transfer is $0/GB. Provider circuit and cross-connect charges are separate. AWS also offers flat-rate pricing for eligible dedicated connections: a selected tier covers DTO for specified Region-to-location paths, while port-hour charges still apply. Check the current location, capacity, eligible paths, and billing model before estimating.
+
 ## 8. Compute price references
 
 Approximate Tokyo Region costs for continuous use of 2 vCPU and 8 GiB of memory, based on 2026-12-19 rates:
@@ -326,9 +332,11 @@ Conditions that increase cost
 
 If an estimate is made artificially low to win approval and is exceeded later, the estimator owns that miss. A range with visible assumptions is more useful from the start.
 
-## Official references
+## 10. Official references
 
 - [AWS Pricing Calculator](https://calculator.aws/)
 - [Amazon EKS pricing](https://aws.amazon.com/eks/pricing/)
 - [AWS data transfer pricing](https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer)
 - [AWS Savings Plans](https://aws.amazon.com/savingsplans/)
+- [AWS Direct Connect pay-as-you-go pricing](https://aws.amazon.com/directconnect/pricing/pay-as-you-go/)
+- [AWS Direct Connect flat-rate pricing](https://aws.amazon.com/directconnect/pricing/flat-rate/)

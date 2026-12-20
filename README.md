@@ -53,6 +53,7 @@ Cost                Who owns idle capacity, redundancy, data movement, and opera
    - The difference between an AWS role and workload identity
 6. [AWS cost model](docs/aws-cost-model.md)
    - Capacity, availability multipliers, data movement, and managed operations
+   - NAT, Transit Gateway, endpoint, and Direct Connect pricing models
    - EC2, ECS, and EKS cost components
    - Regional price references and reviewable estimates
 
@@ -61,10 +62,10 @@ Cost                Who owns idle capacity, redundancy, data movement, and opera
 | Note | Start here | Make a decision | Troubleshoot or review |
 | --- | --- | --- | --- |
 | [VPC networking](docs/aws-vpc-networking.md) | VPC fundamentals and Direct Connect | Compare connection patterns and representative architectures | Symptom-led checks and common misconceptions |
-| [ECS / App Runner](docs/ecs-and-app-runner.md) | ECS control model | Compare App Runner, Express Mode, and Fargate | Task reachability and role boundaries |
+| [ECS / App Runner](docs/ecs-and-app-runner.md) | Overview and ECS control model | Compare App Runner, Express Mode, and Fargate | Task reachability and role boundaries |
 | [RDS / DynamoDB](docs/rds-vs-dynamodb.md) | Data model and query order | Workload examples and decision checklist | Cost, operations, misconceptions |
 | [STS / SQS / SNS / EventBridge](docs/sts-sqs-sns-eventbridge.md) | Service roles and identity direction | SNS versus EventBridge and selection guide | Delivery combinations and operational notes |
-| [IAM](docs/iam-role-and-policy.md) | Role and policy fundamentals | Task role, `PassRole`, and trust conditions | Review checklist and misconceptions |
+| [IAM](docs/iam-role-and-policy.md) | Overview, role, and policy fundamentals | Task role, `PassRole`, and trust conditions | Review checklist and misconceptions |
 | [Cost](docs/aws-cost-model.md) | Cost drivers | Compute and network cost components | Assumptions, ranges, and buffer |
 
 Each detailed note starts with its purpose and diagram, then moves through fundamentals, choices, examples, common misconceptions, and official references.
@@ -109,6 +110,8 @@ The diagrams use current [AWS Architecture Icons](https://aws.amazon.com/archite
 ├── docs/                         English Markdown source pages
 │   ├── ja/                       Japanese Markdown versions
 │   └── assets/                   AWS icons and architecture SVGs
+│       ├── ja/                   Japanese architecture SVGs
+│       └── aws-icons/            Official AWS icon files and source record
 ├── index.html                    English default landing page
 ├── ja/index.html                 Japanese landing page
 ├── _config.yml                   Jekyll and Pages configuration
@@ -116,7 +119,7 @@ The diagrams use current [AWS Architecture Icons](https://aws.amazon.com/archite
 └── README.ja.md                  Japanese repository overview
 ```
 
-The Pages source is published through GitHub Actions. Changes to Markdown or assets on `main` are built and deployed by the workflow. Everything in this repository is public.
+The Pages source is published through GitHub Actions. Changes to Markdown or assets on `main` are built and deployed by the workflow. Action versions are pinned to reviewed commits; Dependabot checks for updates weekly. Everything in this repository is public.
 
 ## Pricing note
 

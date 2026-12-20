@@ -46,8 +46,8 @@
       summary: "接続元へVPC全体の経路を公開せず、提供するサービスの入口だけを公開できます。provider側はEndpoint Service、consumer側はInterface Endpointを用意します。",
       note: "CIDR重複時も構成できます。NLB、許可principal、接続要求の承認、Endpoint DNS、両側SGを確認します。",
       href: notes.network,
-      nodes: ["Consumer VPC", "Interface Endpoint", "NLB", "API targets"],
-      borders: ["Consumer VPC", "AWS PrivateLink", "Provider VPC"],
+      nodes: ["利用側VPC", "Interface Endpoint", "NLB", "API接続先"],
+      borders: ["利用側VPC", "提供側VPC"],
       colors: ["#527da8", "#087e8b", "#ec7211", "#527da8"],
     },
     "onprem-s3": {
@@ -55,8 +55,8 @@
       summary: "Direct ConnectでオンプレミスとAWS側ネットワークを接続し、TGW経由でS3 Interface Endpointへ到達させる構成です。",
       note: "BGPの双方向prefix、ResolverによるEndpoint DNS解決、Endpoint policy / IAM / bucket policyを個別に確認します。冗長回線の切替も試験します。",
       href: notes.network,
-      nodes: ["Upload worker", "On-prem router", "Direct Connect", "TGW", "S3 Endpoint", "S3"],
-      borders: ["On-premises", "AWS network", "AWS service"],
+      nodes: ["アップロード処理", "オンプレミスルータ", "Direct Connect", "TGW", "S3 Interface Endpoint", "S3"],
+      borders: ["オンプレミス", "AWSネットワーク", "AWSサービス"],
       colors: ["#527da8", "#657482", "#ec7211", "#ec7211", "#087e8b", "#ec7211"],
     },
     "aws-service": {
@@ -64,16 +64,16 @@
       summary: "VPCからAWSサービスへ接続する場合は、サービスと要件に応じてInterface EndpointまたはGateway Endpointを選びます。",
       note: "Interface EndpointはENI、SG、Private DNS、料金を確認します。Gateway Endpointは対応サービスとroute table associationを確認します。",
       href: notes.network,
-      nodes: ["Application", "VPC Endpoint", "AWS service"],
-      borders: ["Application VPC", "AWS service"],
+      nodes: ["アプリケーション", "VPC Endpoint", "AWSサービス"],
+      borders: ["アプリケーションVPC", "AWSサービス"],
       colors: ["#527da8", "#087e8b", "#ec7211"],
     },
   };
 
   const englishModels = {
     vpc: { title: "Transit Gateway", summary: "For connectivity to multiple services, a Transit Gateway can centralize routes. Compare peering for a small, one-to-one connection without an existing hub.", note: "Check forward and return VPC routes, TGW route-table associations and propagation, and overlapping CIDRs.", nodes: ["Source VPC", "Transit Gateway", "Service VPC"], borders: ["Source VPC", "Transit Gateway", "Service VPC"] },
-    service: { title: "PrivateLink", summary: "Expose only a service entry point instead of routing the consumer to the provider VPC. The provider creates an endpoint service; the consumer creates an interface endpoint.", note: "PrivateLink works with overlapping CIDRs. Check the NLB, allowed principals, connection acceptance, endpoint DNS, and security groups on both sides.", nodes: ["Consumer VPC", "Interface Endpoint", "NLB", "API targets"], borders: ["Consumer VPC", "AWS PrivateLink", "Provider VPC"] },
-    "onprem-s3": { title: "Direct Connect + S3 interface endpoint", summary: "Connect the on-premises network to AWS with Direct Connect and route through a Transit Gateway to an S3 interface endpoint.", note: "Check BGP prefixes in both directions, endpoint DNS through Resolver, endpoint/IAM/bucket policies, and redundant-link failover.", nodes: ["Upload worker", "On-prem router", "Direct Connect", "TGW", "S3 endpoint", "S3"], borders: ["On premises", "AWS network", "AWS service"] },
+    service: { title: "PrivateLink", summary: "Expose only a service entry point instead of routing the consumer to the provider VPC. The provider creates an endpoint service; the consumer creates an interface endpoint.", note: "PrivateLink works with overlapping CIDRs. Check the NLB, allowed principals, connection acceptance, endpoint DNS, and security groups on both sides.", nodes: ["Consumer VPC", "Interface Endpoint", "NLB", "API targets"], borders: ["Consumer VPC", "Provider VPC"] },
+    "onprem-s3": { title: "Direct Connect + S3 interface endpoint", summary: "Connect the on-premises network to AWS with Direct Connect and route through a Transit Gateway to an S3 interface endpoint.", note: "Check BGP prefixes in both directions, endpoint DNS through Resolver, endpoint/IAM/bucket policies, and redundant-link failover.", nodes: ["Upload worker", "On-prem router", "Direct Connect", "TGW", "S3 Interface Endpoint", "S3"], borders: ["On premises", "AWS network", "AWS service"] },
     "aws-service": { title: "VPC endpoint", summary: "For VPC access to an AWS service, choose an interface or gateway endpoint based on service support and the required path.", note: "For interface endpoints, check ENIs, security groups, private DNS, and cost. For gateway endpoints, check supported services and route-table associations.", nodes: ["Application", "VPC endpoint", "AWS service"], borders: ["Application VPC", "AWS service"] },
   };
 
@@ -104,9 +104,13 @@
         ? [{ x: 20, w: 230, title: model.borders[0] }, { x: 262, w: 168, title: model.borders[1] }, { x: 442, w: 498, title: model.borders[2] }]
         : count === 6
           ? [{ x: 20, w: 275, title: model.borders[0] }, { x: 308, w: 468, title: model.borders[1] }, { x: 790, w: 150, title: model.borders[2] }]
-          : [])
+          : count === 3
+            ? [{ x: 20, w: 280, title: model.borders[0] }, { x: 340, w: 280, title: model.borders[1] }, { x: 660, w: 280, title: model.borders[2] }]
+            : [])
       : model.borders.length === 2
-        ? [{ x: 20, w: 590, title: model.borders[0] }, { x: 630, w: 310, title: model.borders[1] }]
+        ? (count === 4
+          ? [{ x: 20, w: 420, title: model.borders[0] }, { x: 460, w: 480, title: model.borders[1] }]
+          : [{ x: 20, w: 630, title: model.borders[0] }, { x: 670, w: 270, title: model.borders[1] }])
         : model.borders.map((title, index) => ({ x: 20 + index * (900 / model.borders.length), w: 880 / model.borders.length, title }));
 
     regions.forEach((region, index) => {
@@ -141,20 +145,21 @@
       diagram.append(svgElement("rect", { x, y, width: nodeWidth, height: nodeHeight, rx: 9, fill: "white", stroke: model.colors[index], "stroke-width": 2 }));
       const iconText = label.includes("Transit") || label.includes("TGW") ? "TGW"
         : label.includes("Peering") ? "VPC"
+          : label.includes("router") || label.includes("ルータ") ? "RTR"
           : label.includes("Endpoint") || label.includes("VPCE") ? "EP"
             : label.includes("PrivateLink") ? "PL"
               : label.includes("NLB") ? "NLB"
                 : label.includes("S3") ? "S3"
                   : label.includes("Direct Connect") ? "DX"
-                    : label.includes("worker") || label.includes("Application") || label.includes("API") ? "APP"
+                    : label.includes("worker") || label.includes("Application") || label.includes("アプリケーション") ? "APP"
+                      : label.includes("API") ? "API"
                       : "VPC";
       const iconFile = label.includes("Transit") || label.includes("TGW") ? "Arch_AWS-Transit-Gateway_48.svg"
-        : label.includes("PrivateLink") || label.includes("Endpoint") || label.includes("VPCE") ? "Arch_AWS-PrivateLink_48.svg"
+        : label.includes("PrivateLink") || label.includes("Interface Endpoint") ? "Arch_AWS-PrivateLink_48.svg"
           : label.includes("NLB") || label.includes("ALB") ? "Arch_Elastic-Load-Balancing_48.svg"
             : label.includes("S3") ? "Arch_Amazon-Simple-Storage-Service_48.svg"
               : label.includes("Direct Connect") || label === "DX" ? "Arch_AWS-Direct-Connect_48.svg"
-                : label.includes("worker") || label.includes("Task") ? "Arch_AWS-Fargate_48.svg"
-                  : label.includes("API") ? "Arch_Amazon-Elastic-Container-Service_48.svg"
+                : label.includes("Task") ? "Arch_AWS-Fargate_48.svg"
                     : label.includes("VPC") || label.includes("Peering") ? "Arch_Amazon-Virtual-Private-Cloud_48.svg"
                       : null;
       if (iconFile) {
@@ -170,7 +175,11 @@
         diagram.append(svgElement("rect", { x: x + (nodeWidth - 42) / 2, y: y + 6, width: 42, height: 42, rx: 7, fill: model.colors[index] }));
         diagram.append(svgElement("text", { x: x + nodeWidth / 2, y: y + 32, fill: "white", "font-size": 10, "font-weight": 800, "text-anchor": "middle" }, iconText));
       }
-      const parts = label.length > 17 ? [label.slice(0, Math.ceil(label.length / 2)), label.slice(Math.ceil(label.length / 2))] : [label];
+      const parts = label.length > 17
+        ? (label.includes(" ")
+          ? (() => { const words = label.split(" "); const midpoint = Math.ceil(words.length / 2); return [words.slice(0, midpoint).join(" "), words.slice(midpoint).join(" ")]; })()
+          : [label.slice(0, Math.ceil(label.length / 2)), label.slice(Math.ceil(label.length / 2))])
+        : [label];
       parts.forEach((part, line) => diagram.append(svgElement("text", {
         x: x + nodeWidth / 2,
         y: y + 65 + line * 14,
@@ -218,12 +227,16 @@
         ...(locale === "ja" ? cases.vpc : englishModels.vpc),
         title: "VPC Peeringを比較",
         summary: "少数のVPCを一対一で接続する場合はPeeringが候補です。接続数や経路管理が増える場合はTransit Gatewayを比較します。",
+        note: "両側のVPC Route Table、CIDRの非重複、復路の経路を確認します。",
         nodes: ["接続元VPC", "VPC Peering", "サービスVPC"],
-        borders: ["接続元VPC", "AWS network", "サービスVPC"],
+        borders: ["接続元VPC", "VPC Peering", "サービスVPC"],
         colors: ["#527da8", "#ec7211", "#527da8"],
       };
-      if (locale === "en") Object.assign(model, { title: "Compare VPC peering", summary: "Peering can fit a small number of one-to-one VPC connections. Compare Transit Gateway as the number of networks and routes grows.", note: "Check both VPC route tables, non-overlapping CIDRs, and the return path.", nodes: ["Source VPC", "VPC peering", "Service VPC"], borders: ["Source VPC", "AWS network", "Service VPC"] });
+      if (locale === "en") Object.assign(model, { title: "Compare VPC peering", summary: "Peering can fit a small number of one-to-one VPC connections. Compare Transit Gateway as the number of networks and routes grows.", note: "Check both VPC route tables, non-overlapping CIDRs, and the return path.", nodes: ["Source VPC", "VPC peering", "Service VPC"], borders: ["Source VPC", "VPC peering", "Service VPC"] });
     }
+
+    model.href ||= notes.network;
+    model.colors ||= (useCase === "vpc" && overlap === "yes" ? cases.service : cases[useCase]).colors;
 
     document.querySelector("#result-title").textContent = model.title;
     document.querySelector("#result-summary").textContent = model.summary;

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="{{ site.description | escape }}">
+    <meta name="description" content="{% if page.lang == 'ja' %}AWSのネットワーク、コンピュート、データ、メッセージ、Identity、コストを扱う構成ノート。要件に応じた方式と確認項目を図とともに整理します。{% else %}{{ site.description | escape }}{% endif %}">
     <title>{% if page.title %}{{ page.title | escape }} — {% endif %}{{ site.title | escape }}</title>
     <meta name="theme-color" content="#17212b">
     <link rel="icon" type="image/png" sizes="512x512" href="{{ '/assets/favicon.png' | relative_url }}">

@@ -10,23 +10,22 @@ en_url: /docs/aws-vpc-networking.html
 
 最終確認: 2026-12-20
 
-この文書では、接続要件から方式を選び、構成を組み、届かないときにどこから調べるかを扱う。設定を進める前に[判断順序](#12-移行ケースでの判断順序)、作業中は[代表構成](#13-代表構成)と[障害切り分け](#14-障害切り分け)を見る。
+本書では、接続要件に基づく方式選定、構成、疎通失敗時の確認手順を説明する。方式選定は[判断順序](#12-移行ケースでの判断順序)、構築時は[代表構成](#13-代表構成)、障害発生時は[障害切り分け](#14-障害切り分け)を参照する。
 
 ## 0. 概要
 
-> **TGWは道、PrivateLinkは窓口。  
-> Interface Endpointは自VPC内の入口、NLBは相手側の受付。**
+> **Transit GatewayはVPC間の経路を集約し、PrivateLinkはサービス単位の接続を提供する。Interface Endpointはconsumer側VPCに配置し、provider側サービスはNLBまたはGWLBを通じて公開する。**
 
-もう少し正確に言うと、次の4つは別レイヤーである。
+次の構成要素は異なる機能を持つ。
 
 | 部品 | 役割 | 似たものではない |
 |---|---|---|
-| Route Table | 宛先IPへ行く道を決める | 許可・拒否を決めるものではない |
-| Security Group | ENI単位で通信を許可する | 道を作るものではない |
+| Route Table | 宛先IPに対する次ホップを決める | 許可・拒否を判定するものではない |
+| Security Group | ENI単位で通信を許可する | 経路を設定するものではない |
 | ALB / NLB | 変わるtarget群へ固定の入口を作る | VPC同士をつなぐものではない |
 | PrivateLink | 特定サービスへの専用接続を作る | VPC全体へのルーティングではない |
 
-通信が成立するには、少なくとも次が全部そろう必要がある。
+通信の成立には、次の条件がすべて必要である。
 
 ```text
 名前解決できる
@@ -46,10 +45,10 @@ en_url: /docs/aws-vpc-networking.html
 この図で分けるべきなのは、接続方式と入口と許可である。
 
 ```text
-Peering / TGW / PrivateLink  どう届くか
+Peering / TGW / PrivateLink  接続方式
 Direct Connect               オンプレミスとAWSのルータ間を物理回線でつなぐ
 ALB / NLB                    固定の入口をどこに置くか
-Route Table                  どの道を通るか
+Route Table                  次ホップの選択
 Security Group               誰を通すか
 IAM / mTLS / アプリ認証       呼び出し元が誰か
 ```
@@ -138,7 +137,7 @@ VPC B: 10.0.0.0/16
 
 PrivateLinkは例外になる。接続元は相手VPCのIPへ直接routeせず、自VPC内のInterface Endpointへ送るため、相手VPCのCIDRが重複していても成立しうる。
 
-会社では、将来つなぐ可能性を見越して、ネットワーク担当がCIDRを割り当てることが多い。勝手に`10.0.0.0/16`を選ぶと、後で既存TGWへ乗れない原因になる。
+将来の接続を考慮し、組織のネットワーク担当がCIDRを割り当てる場合が多い。既存のCIDR台帳を確認せず`10.0.0.0/16`を選ぶと、既存TGWへの接続時に重複する可能性がある。
 
 ### 1.3 Subnet
 
@@ -254,7 +253,7 @@ NAT GatewayはAZ単位で置くのが基本である。1台だけだと、その
 Security GroupはENI、つまりネットワークインターフェース単位のstateful firewallである。
 
 ```text
-Route Table: 道があるか
+Route Table: 必要な経路があるか
 Security Group: 通ってよいか
 ```
 
@@ -297,7 +296,7 @@ api.internal.example.com
   → route / PrivateLink
 ```
 
-PeeringやTGWはIPの道を通すが、相手VPCのPrivate Hosted Zoneが自動で全部見えるわけではない。Route 53 Private Hosted ZoneのVPC associationや、社内DNSの設計が別に必要になる。
+PeeringやTGWで接続しても、相手VPCのPrivate Hosted Zoneが自動的に参照可能になるわけではない。Route 53 Private Hosted ZoneのVPC associationまたは社内DNSの設定が別途必要である。
 
 PrivateLinkではInterface Endpoint用のDNS名が発行される。条件を満たせばPrivate DNS名を使って、通常のサービス名をInterface Endpointへ解決させることもできる。
 
@@ -321,7 +320,7 @@ VPC間通信では、役割を次の順で分けると混ざりにくい。
   ALB / ECS Task / EC2
 ```
 
-Route 53は住所を教えるだけで、道は作らない。Route Tableは相手VPCへ行く道と返事を返す道を決める。移行先VPCに届いた後、どこへアクセスできるかは、宛先IPとport、そしてその宛先に付いたSGで決まる。
+Route 53は宛先名をIP addressへ解決し、Route Tableは次ホップを選択する。移行先VPC内の通信可否は、宛先IP、port、適用されるSGなどで決まる。
 
 ALB宛てなら、その先はさらに分かれる。
 
@@ -342,7 +341,7 @@ ECS Task
 
 ```text
 Route 53    住所
-Route Table 道
+Route Table 経路選択
 SG          宛先のドア
 ALB         その先の振り分け
 ```
@@ -464,7 +463,7 @@ AWSマネージドサービスへPrivateLink接続する場合は、自分でNLB
 
 ## 3. ネットワーク接続で実現できること
 
-ネットワーク接続は、相手VPCへPrivate IPで到達できる道を通す方式である。
+ネットワーク接続は、相手VPC内のPrivate IPへ到達する経路を設定する方式である。
 
 利点:
 
@@ -485,10 +484,10 @@ AWSマネージドサービスへPrivateLink接続する場合は、自分でNLB
 
 ```text
 ネットワーク接続
-  道を通して、routeとSGで絞る
+  VPC間に経路を設定し、routeとSGで通信先を制御する
 
 PrivateLink
-  道を通さず、特定サービスの窓口だけ出す
+  VPC全体の経路を共有せず、特定サービスへの接続を提供する
 ```
 
 PeeringやTGWを使っても、通信は通常internetを通らない。Private IPでAWS内部を通る。PrivateLinkとの違いは「internetを通るかどうか」ではなく、信頼境界の広さである。
@@ -576,7 +575,7 @@ VPN   ─┤
 DX    ─┘
 ```
 
-Peeringが1対1の道なら、TGWは中央駅である。
+PeeringはVPC間の個別接続、TGWは複数のattachmentを接続するhubである。
 
 ### 5.2 「既存TGWに乗る」とは何か
 
@@ -978,9 +977,9 @@ Transit GatewayまたはVirtual Private Gateway
 VPC
 ```
 
-自社で全部配線するわけではなく、回線事業者のネットワークを使うことが多い。それでも、VPNのようにインターネット上に暗号化トンネルを作る論理接続ではなく、物理回線とネットワーク機器の設定が前提になる。
+物理回線は回線事業者のnetworkを利用する構成が多い。VPNのようにインターネット上へ暗号化tunnelを作る論理接続とは異なり、物理回線とnetwork機器の設定が必要である。
 
-そのため、Direct Connectはアプリ側の設定だけで完結しない。回線契約、拠点までの配線、ルータ設定、冗長化、障害時の切り替えまで含む。会社に既存回線がある場合は、物理回線の部分は済んでいて、VIFやRoute Tableへ相乗りするだけのことも多い。
+Direct Connectの導入には、アプリケーション設定に加えて回線契約、拠点までの配線、router設定、冗長化、障害時の切替が関係する。既存回線を利用できる場合は、VIFとRoute Tableの設定が主な作業となる。
 
 ### 10.2 オンプレミスからS3へ上げる例
 
@@ -1004,13 +1003,13 @@ AWS
     S3
 ```
 
-Direct Connect自体は、オンプレミスとVPCの間にPrivate IPで通信できる道を作るだけである。S3への入口は、VPC内に置いたInterface Endpointが担当する。
+Direct ConnectとVPC routingは、オンプレミスからVPC内のPrivate IPへ到達する経路を提供する。S3への接続は、VPC内に作成したInterface Endpointを経由する。
 
 S3側はAWSがPrivateLinkの受け口を用意しているため、自分でNLBを作る必要はない。Interface Endpointは送信元側、つまり接続する側のVPCに置く入口である。
 
 Gateway Endpointはオンプレミスからは使えない。Gateway EndpointはVPC内のRoute Tableに効く仕組みで、オンプレミス側から到達できるPrivate IPの入口を持たない。オンプレミスからPrivate IPでS3へ到達したい場合は、Interface Endpointを使う。
 
-### 10.3 「Direct Connectに送る」とは何か
+### 10.3 Direct Connectへ送信する際の物理経路
 
 アプリが「Direct Connectを使え」と指定するわけではない。宛先IPを見て、オンプレミス側ルータが出口を選ぶ。
 
@@ -1069,12 +1068,12 @@ DNS
   名前をPrivate IPへ解決する
 
 Direct Connect
-  そのPrivate IPへ実際に届く道を作る
+  そのPrivate IPへ到達する経路を設定する
 ```
 
-DNS設定がないと、S3の名前がインターネット側のアドレスへ解決され、Direct Connectを通らない。逆に、DNSでPrivate IPが分かっても、Direct ConnectやVPNの道がなければ届かない。
+DNS設定がない場合、S3の名前がpublic addressへ解決され、想定したDirect Connect経路を利用しない可能性がある。DNSがPrivate IPを返しても、Direct ConnectまたはVPNの経路がなければ接続できない。
 
-### 10.4 レイヤーで見ると何が起きているか
+### 10.4 レイヤーごとの処理
 
 大ざっぱには、tedの言う通り次の形である。
 
@@ -1177,7 +1176,7 @@ s3.ap-northeast-1.amazonaws.com
   → 10.0.1.50
 ```
 
-その先がDirect Connectなのか、Transit Gatewayなのか、PrivateLinkなのかは、アプリは知らなくてよい。ルータとAWS側が運ぶ。
+アプリケーションはDirect Connect、Transit Gateway、PrivateLinkなど各network hopを個別に指定しない。route selectionはrouterとAWS側networkが行う。
 
 ただし、S3へ上げるにはネットワーク以外も必要である。
 
@@ -1243,7 +1242,7 @@ VIFはVirtual Interfaceの略で、専用線の中に作る論理的な接続口
 | Transit VIF | Transit Gateway | 複数VPCや拠点をTGWへ集約する |
 | Public VIF | AWSの公開サービス | S3などの公開endpointへ専用線経由でつなぐ |
 
-VPC内のInterface EndpointへPrivate IPで到達したい場合は、Private VIFかTransit VIFでVPCまでの道を作る。
+VPC内のInterface EndpointへPrivate IPで接続するには、Private VIFまたはTransit VIFからVPCまでの経路を設定する。
 
 ### 10.8 VPNとの違い
 
@@ -1360,7 +1359,7 @@ Direct Connectを使うかどうかは、アプリ単体より会社のネット
   Peering / TGW、または逆向きPrivateLinkを検討する
 ```
 
-### 12.6 認証・認可をどこでやるか
+### 12.6 認証・認可の適用箇所
 
 ネットワーク方式を決めても、次は別に決める。
 
@@ -1487,7 +1486,7 @@ VPC側subnet route、TGW attachment subnet、TGW route table association、propa
 
 ### 14.1 症状から始める
 
-| 見えている症状 | まず確かめる | 次に見る |
+| 症状 | 初回確認 | 追加確認 |
 |---|---|---|
 | 名前が引けない、またはPublic IPになる | どのDNS resolverへ問い合わせているか、返ったA/AAAA | Private Hosted Zone association、Resolver rule、Private DNS設定 |
 | TCPがtimeoutする | 宛先IP/port、接続元と宛先のroute | SG/NACL、TGW/Peering経路、Endpointの状態 |
@@ -1580,7 +1579,7 @@ VPC内のAWSリソース間で、routeやSGなど設定上の経路を調べる�
 違う。routeがなければ届かない。
 
 ```text
-Route Table = 道
+Route Table = 経路選択
 Security Group = 許可
 ```
 
@@ -1610,7 +1609,7 @@ Security Group = 許可
 
 ### 15.9 Direct Connectを通ればPrivate IPが解決できる
 
-違う。Direct ConnectはPrivate IPへ到達できる道を作る。名前をPrivate IPへ解決するのはDNSの仕事である。
+違う。Direct ConnectはPrivate IPへのnetwork connectivityを提供する。名前をPrivate IPへ解決するのはDNSである。
 
 ### 15.10 アプリがDirect Connectを指定する
 

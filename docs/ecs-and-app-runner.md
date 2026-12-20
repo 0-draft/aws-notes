@@ -12,6 +12,8 @@ Last reviewed: 2026-12-20
 
 This note explains how ECS maintains tasks and where App Runner and ECS Express Mode place the operations boundary.
 
+## 0. Overview
+
 > **ECS is a controller that maintains a container desired state. App Runner wraps the entry point, TLS, scaling, and deployment.**
 
 ECS requires explicit task definitions and services. In return, the network, IAM, and ingress boundaries remain visible. App Runner manages more of those details for the operator.

@@ -8,6 +8,8 @@ ja_url: /ja/docs/iam-role-and-policy.html
 
 # IAM Roles and Policies
 
+## 0. Overview
+
 This note separates the conditions for assuming a role, the permissions available after assumption, and permissions attached to the target resource.
 
 > **A role is an identity that can be assumed temporarily. Its trust policy controls who may assume it; its permissions policies define what the resulting session can do.**
@@ -22,6 +24,7 @@ Permissions policy  What may the assumed role do?
 
 ## Contents
 
+0. Overview
 1. Role and policy fundamentals
 2. Trust policies and AssumeRole
 3. Identity and resource policies
@@ -29,8 +32,9 @@ Permissions policy  What may the assumed role do?
 5. iam:PassRole
 6. Confused deputy protections
 7. Workload identity
-8. Common misconceptions
-9. Official documentation
+8. Review checklist
+9. Common misconceptions
+10. Official documentation
 
 ## 1. Role and policy fundamentals
 
@@ -173,7 +177,7 @@ ECS task credentials carry task context, including the task ARN, which can be us
 
 If service-to-service callers must prove a workload identity, a security group or PrivateLink connection is not sufficient. Consider a deliberate identity mechanism such as mTLS or a workload identity system such as SPIFFE, and define issuance, audience, rotation, and authorization rules.
 
-AWS also documents `sts:GetWebIdentityToken` as a preview capability for issuing a JWT-SVID. This is different from the common flow where STS consumes an external web identity token. Check current availability and constraints before relying on the preview feature.
+AWS STS provides `sts:GetWebIdentityToken` to issue a short-lived JWT representing an AWS identity. It can issue a JWT-SVID for a role session that carries a workload identity; that JWT-SVID capability is part of IAM workload identity (Preview), rather than the whole API being a preview. Review the required account enablement, regional endpoint, and token constraints before relying on it.
 
 ## 8. Review checklist
 
@@ -209,3 +213,4 @@ No. Per-service roles reduce permissions. They do not, by themselves, make the t
 - [The confused deputy problem](https://docs.aws.amazon.com/IAM/latest/UserGuide/confused-deputy.html)
 - [IAM JSON policy elements: Principal](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html)
 - [Granting a user permissions to pass a role to an AWS service](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html)
+- [GetWebIdentityToken API](https://docs.aws.amazon.com/STS/latest/APIReference/API_GetWebIdentityToken.html)

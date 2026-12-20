@@ -8,9 +8,7 @@ AWSのネットワーク、コンピュート、データ、メッセージ、Id
 
 ## 0. 概要
 
-> **TGWは道、PrivateLinkは窓口。  
-> Interface Endpointは自VPC内の入口、NLBは相手側の受付。  
-> Direct Connectは、ルータ間を物理回線でつなぐ道。**
+> **Transit GatewayはVPC間の経路を集約し、PrivateLinkはサービス単位の接続を提供する。 Interface Endpointは利用側VPCに作成し、NLBは提供側サービスへの接続を受ける。 Direct ConnectはオンプレミスのルータとAWSを物理回線で接続する。**
 
 ## 1. 図で見る全体像
 
@@ -23,14 +21,14 @@ AWSのサービスを、主な機能ごとに整理する。
 参照順は次のとおり。
 
 ```text
-入口と道
-  誰が、どこから、どのIPへ届くか
+接続と経路
+  接続元、接続先、到達範囲
 
 実行
-  何が、何個、どこで動き続けるか
+  実行component、必要数、配置先
 
 状態
-  データを後からどう聞くか
+  データ検索の要件
 
 非同期
   すぐ処理するか、並べるか、配るか、振り分けるか
@@ -59,19 +57,19 @@ Identity
    - App Runner、ECS Express Modeとの違い
    - Fargate TaskのNAT / VPC Endpointによる通信経路
 3. [RDS vs DynamoDB](docs/ja/rds-vs-dynamodb.md)
-   - SQLで後から聞くDBと、keyで引くDBの違い
-   - Redisとの違い、棚の並び方としてのkey設計
+   - SQLによるqueryとkey設計に基づくqueryの違い
+   - Redisとの違い、アクセスパターンに基づくkey設計
    - Partition Key、Query、Scan、GSI
    - Multi-AZ standbyとRead Replicaの違い
-   - なぜDynamoDBはDBサーバ運用が要らなくなるのか
+   - DynamoDBがDBサーバ管理を不要にする範囲
    - 判断チェックリスト
 4. [STS / SQS / SNS / EventBridge](docs/ja/sts-sqs-sns-eventbridge.md)
-   - STSは鍵、SQSは列、SNSは拡声器、EventBridgeは振り分け係
+   - STSによる一時credential発行、SQSのQueue、SNSの配信、EventBridgeのevent routing
    - Pub/SubでPublisherとSubscriberが切り離される理由
    - SNSとEventBridgeが重なる範囲と、周辺機能の違い
    - SNS -> SQS、EventBridge -> SQSなどの組み合わせ
 5. [IAM RoleとPolicy](docs/ja/iam-role-and-policy.md)
-   - Roleは一時的に名乗れる身分、Trust Policyは名乗ってよい条件
+   - Roleの引受条件、Trust Policy、引受後の許可範囲
    - Identity-based PolicyとResource-based Policyの違い
    - ECS Task Role、`ecs-tasks.amazonaws.com`、`iam:PassRole`
    - Confused deputyと`aws:SourceAccount` / `aws:SourceArn`
@@ -79,7 +77,7 @@ Identity
 6. [AWSコストの考え方](docs/ja/aws-cost-model.md)
    - 単価より先に見るべき構造
    - EC2 / ECS / EKSの違い
-   - ネットワーク課金
+   - NAT、TGW、Endpoint、Direct Connectの料金構造
    - 見積もりの出し方
 
 ### 文書ごとの章立て
@@ -87,17 +85,17 @@ Identity
 | 文書 | 概要 | 選定時に参照する章 | 運用時に参照する章 |
 |---|---|---|---|
 | VPCネットワーク | 0. 概要、1. 基本部品、10. Direct Connect | 11. 方式比較、12. 判断順序、13. 代表構成 | 14. 障害切り分け、15. よくある誤解 |
-| ECSとApp Runner | 0. 概要、1. ECSの本質 | 2. App Runnerとの違い、3. 移行案件での見方 | 4. よくある誤解 |
+| ECSとApp Runner | 0. 概要、1. ECSの動作モデル | 2. App Runnerとの違い、3. 移行時の確認事項 | 4. よくある誤解 |
 | RDS vs DynamoDB | 0. 概要、3. 設計の順序 | 4. アクセスパターン別の比較、7. 判断チェックリスト | 8. よくある誤解 |
-| STS / SQS / SNS / EventBridge | 0〜1. 全体像、4. Pub/Sub | 7. SNSとEventBridge、8. 選び方 | 9. 組み合わせ、10. 注意 |
-| IAM RoleとPolicy | 0. 概要、1. RoleとPolicyの本質 | 4. ECS Task Role、5. PassRole、6. Confused deputy、8. 確認項目 | 9. よくある誤解 |
-| AWSコスト | 0. 結論、1〜5. コストの構造 | 6. EC2 / ECS / EKS、9. 見積もり | 7〜8. 単価の目安 |
+| STS / SQS / SNS / EventBridge | 0〜1. 全体像、4. Pub/Sub | 7. SNSとEventBridge、8. 選び方 | 9. 組み合わせ、10. 注意、11. 公式資料 |
+| IAM RoleとPolicy | 0. 概要、1. RoleとPolicyの基本 | 4. ECS Task Role、5. PassRole、6. Confused deputy、8. 確認項目 | 9. よくある誤解 |
+| AWSコスト | 0. 結論、1〜5. コストの構造 | 6. EC2 / ECS / EKS、9. 見積もり | 7〜8. 単価の目安、10. 公式料金資料 |
 
 各文書は、次の順に構成している。
 
 ```text
 0章  概要と全体図
-前半 部品の本質
+前半 部品と機能
 中盤 方式比較と判断
 後半 例、誤解、障害切り分け、公式ドキュメント
 ```
@@ -118,7 +116,7 @@ Identity
 
 ### 要件から引く早見表
 
-| やりたいこと / 症状 | まず見る | 先に確認する条件 |
+| 要件 / 症状 | 参照先 | 初めに確認する条件 |
 |---|---|---|
 | 2つのVPC間で複数サービスへ接続したい | [VPCネットワーク](docs/ja/aws-vpc-networking.md#4-vpc-peering)、[TGW](docs/ja/aws-vpc-networking.md#5-transit-gateway) | CIDR重複、往復route、既存の中央ネットワーク |
 | VPC全体を見せず、特定サービスだけ公開したい | [PrivateLink](docs/ja/aws-vpc-networking.md#6-privatelink) | NLB、Endpoint Service許可、接続受け入れ、consumer側Endpoint |
@@ -148,11 +146,11 @@ Identity
 ```text
 ネットワーク同士をつなぐ
   VPC Peering / Transit Gateway
-  相手VPCへPrivate IPで到達できる道を通す
+  相手VPCのPrivate IPへ到達する経路を設定する
 
 サービスだけ公開する
   PrivateLink
-  相手VPC全体への道は通さず、特定サービスの入口だけ出す
+  相手VPC全体への経路を共有せず、特定サービスへの接続を提供する
 
 サービス接続基盤を使う
   VPC Lattice
@@ -164,7 +162,7 @@ Identity
 
 オンプレミスとつなぐ
   Direct Connect / VPN
-  ルータ間にPrivate IPの道を作る。DXは物理回線、VPNは暗号化トンネル
+  ルータ間にPrivate IPの経路を設定する。DXは物理回線、VPNは暗号化トンネル
 
 AWSサービスへPrivateに届く
   Interface Endpoint / Gateway Endpoint
@@ -191,11 +189,13 @@ AWSサービスへPrivateに届く
 ├── assets/             CSS、JavaScript、favicon
 ├── docs/               英語版Markdown
 │   ├── ja/             日本語版Markdown
-│   └── assets/         AWSアイコン、日英の構成図、図の編集ルール
+│   └── assets/         AWSアイコンと構成図
+│       ├── ja/         日本語版構成図
+│       └── aws-icons/  AWS公式アイコンと入手記録
 ├── index.html          英語トップページ
 ├── ja/index.html       日本語トップページ
 ├── README.md           英語版リポジトリ案内
 └── README.ja.md        日本語版リポジトリ案内
 ```
 
-GitHub Actionsが`main`の更新をビルドしてPagesへ公開する。リポジトリと公開サイトはインターネットから閲覧できるため、認証情報、顧客情報、非公開のホスト名やIPアドレスは登録しない。
+GitHub Actionsが`main`の更新をビルドしてPagesへ公開する。Actionsは確認済みのcommitへ固定し、Dependabotが週次で更新を確認する。リポジトリと公開サイトはインターネットから閲覧できるため、認証情報、顧客情報、非公開のホスト名やIPアドレスは登録しない。

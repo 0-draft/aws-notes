@@ -14,29 +14,28 @@ en_url: /docs/rds-vs-dynamodb.html
 
 ## 0. 概要
 
-> **RDSは「関係を後からSQLで聞けるDB」。  
-> DynamoDBは「聞き方を先に決めて、keyで高速に引くDB」。**
+> **RDSは関係モデルをSQLで検索する。DynamoDBは事前に設計したkeyでitemを検索する。**
 
-もう少し正確に言うと、違いは単なるSQL vs NoSQLではない。
+両者の違いはSQLとNoSQLの分類だけでは説明できない。
 
 ```text
 RDS
   DB側にSQLを処理するquery engineがある
-  join、集計、条件検索、制約をDB側でやってくれる
+  join、集計、条件検索、制約をDB側で処理する
   その代わり、処理は基本的にDB instanceのCPUと接続数に集まる
 
 DynamoDB
   keyでitemを引くのが中心
-  複雑な処理はアプリ側か、書き込み時の複製でやる
+  複雑な処理はアプリケーション側で実行するか、書き込み時にデータを複製する
   その代わり、keyごとにpartitionへ分散して大量trafficを捌ける
 ```
 
-本質的にはどちらもindexやkeyをたどってデータを取っている。違うのは、**探し方を誰が決めるか**である。
+両方ともindexやkeyを使ってデータを検索する。設計上の違いは、**検索方法をDB optimizerが選ぶか、key設計で先に定義するか**である。
 
 - RDSでは、欲しい結果をSQLで宣言し、どのindexを使うか、joinをどう実行するかはDBのoptimizerが決める。
 - DynamoDBでは、探し方までアプリ側が指定する。keyの並び自体が、探し方を埋め込んだ物理配置になる。
 
-「聞き方を先に決める」とは、画面やAPIがDBへ何を聞くかを先に列挙し、その質問専用のkey、つまり**棚の並び方を先に決める**という意味である。
+「問い合わせ要件を先に定める」とは、画面やAPIが必要とする検索条件を列挙し、それらに対応するkeyを設計することである。
 
 注文データを例にすると違いが分かる。RDSは注文を1つのテーブルに保存し、`status` などの索引を追加して検索方法を増やせる。DynamoDBでuserごとにデータを並べると、userの注文一覧は取得しやすい一方、未発送の注文を全userから検索する要件には対応しない。Scanを実行するか、`status` 用のGSIを設計する必要がある。
 
@@ -44,19 +43,19 @@ DynamoDB
 |---|---|---|
 | 実体 | PostgreSQL、MySQLなどをAWSが運用する | AWS独自の分散key-value / document DB |
 | データモデル | table、row、column、外部キー | table、item、attribute |
-| 問い合わせ | SQLでjoin、集計、条件検索 | partition keyを中心にQuery |
+| access pattern | SQLでjoin、集計、条件検索 | partition keyを中心にQuery |
 | 設計順序 | entityと関係を正規化する | access patternからkeyを設計する |
 | scale | instanceを大きくする、read replicaを足す | partitionへ分散して水平scale |
 | transaction | SQL transaction、制約、joinと一体 | item間transactionはあるが制約付き |
 | 運用単位 | DB instance、storage、connection | table、capacity、index |
 | 課金感 | instance時間 + storage | request / capacity + storage + index |
-| 向く問い | 後から増える、複雑、関係をたどる | 事前に決まった、keyで引く、大量 |
+| 適する検索要件 | 後から増える、複雑、関係をたどる | 事前に決まっている、key検索、大量処理 |
 
 ### 図で見る全体像
 
 <figure tabindex="0"><img src="{{ '/docs/assets/ja/data-choice.svg' | relative_url }}" alt="RDSとDynamoDBのデータ検索方法"><figcaption>RDSはSQLで検索し、DynamoDBは検索要件に合わせてキーを設計する。</figcaption></figure>
 
-RDSは「データを正しく置いて、聞き方は後から考える」。DynamoDBは「聞き方を先に決めて、その質問に合う棚へ置く」。
+RDSでは関係モデルを設計し、SQLとindexで問い合わせへ対応する。DynamoDBではアクセスパターンを先に定義し、keyとindexで検索方法を設計する。
 
 ### 0.1 Redisとの違い
 
@@ -66,22 +65,22 @@ DynamoDBはkeyでデータを取得する点でRedisと共通するが、用途�
 Redis
   他ホストと共有したい高速なメモリ
   cache、session、counter、lock、queue、ranking
-  消えても再生成できる、または短命でよいデータ向き
+  再生成可能なデータ、または短期間だけ保持するデータに適する
   Sorted SetやListなどのdata structure操作が強い
 
 DynamoDB
   他ホストと共有したい永続的なkey-value
-  消えたら困るデータの正本にもできる
+  永続的に保持するデータの正本として利用できる
   TTL、backup、replication、水平scaleがある
   Redisほど低latencyではなく、data structure操作も弱い
 
 RDS
   他ホストと共有したい永続的な関係データ
-  消えたら困る
-  聞き方はSQLで後から増やせる
+  永続性が必要
+  SQL queryやindexを後から追加できる
 ```
 
-たとえばtoken revocationは、`token ID -> revoked / expires_at` という形で、消えたら「失効していない」ことになって困る。一方で聞き方はtoken IDで引くだけで、期限が来たらTTLで消せる。ここがDynamoDB向きである。
+token revocationでは、`token ID -> revoked / expires_at`を保存する。失効記録が期限前に消えるとtokenを有効と誤認するため、TTLの設定と保持期間を適切に設計する。検索条件がtoken IDに固定されるため、DynamoDBのkey検索に適合する。
 
 sessionも、Redisなら高速だが消えたら再ログインで済む場合に向く。DynamoDBなら正本として残しつつ、ECS Taskが何台増えても同じsessionを引ける。
 
@@ -140,7 +139,7 @@ RDSでAWSが肩代わりする主なもの:
 - queryが遅い理由の調査
 - データそのものの正しさ
 
-つまりRDSは「DB運用を全部消す」ものではなく、「サーバ運用を減らして、DB設計とSQLは残す」ものである。
+RDSはdatabase運用全体を不要にするものではない。server管理を減らす一方で、DB設計、SQL、capacity、performanceの管理は残る。
 
 ### 1.1 RDSのデータモデル
 
@@ -170,7 +169,7 @@ GROUP BY u.name
 ORDER BY SUM(o.total) DESC;
 ```
 
-この「後から聞き方を増やせる」柔軟さがRDSの強さである。
+新しい検索条件に対してSQLやindexを追加できることがRDSの特長である。
 
 ### 1.2 RDSのscale
 
@@ -286,9 +285,9 @@ PK = USER#1
 SK begins_with ORDER#
 ```
 
-これで「user 1の注文一覧」を高速に引ける。
+このkey設計では、user 1の注文一覧を効率よく取得できる。
 
-逆に、key設計にない聞き方は苦手である。
+一方、key設計に含まれない検索条件を効率よく処理するには、追加のindex設計が必要になる。
 
 ```text
 全userの中で、totalが5000以上の注文を新しい順に100件
@@ -471,10 +470,10 @@ DynamoDB:
 5. データの重複を許容して読み取りを速くする
 ```
 
-RDSは「データを正しく置いて、聞き方は後から考える」。
-DynamoDBは「聞き方を先に決めて、それに合う形で置く」。
+RDSではrelational schemaを設計し、SQLとindexを通じてquery要件へ対応する。
+DynamoDBではaccess patternを先に定義し、keyとindexを通じてqueryを実装する。
 
-ここを逆にすると、DynamoDBをRDSのつもりで使ってScan地獄になる。
+DynamoDBで予測されていないqueryを多用するとScanが増え、性能と費用に影響する。
 
 ---
 
@@ -599,9 +598,9 @@ DynamoDBで見るもの:
 
 RDSはinstanceの健康を見る。DynamoDBはkey分布とcapacityを見る。
 
-### 6.1 なぜDynamoDBはDBサーバ運用が要らなくなるのか
+### 6.1 DynamoDBが不要にするDBサーバ管理
 
-「運用ゼロ」ではなく、**DBサーバという箱の面倒を見なくていい**という意味である。
+「運用ゼロ」ではない。**DBサーバのOSやDB engineを利用者が管理しない**という意味である。
 
 AWS側には最初から巨大な分散DBのfleetがある。DynamoDBでtableを作ると、AWSが裏側でデータをpartitionへ分け、複数AZへ複製し、requestを適切なpartitionへ振り分ける。
 
@@ -624,7 +623,7 @@ app
        -> storage
 ```
 
-AWSがOSやbackupを面倒見ても、「このPostgreSQLを何CPU、何GB memoryで動かすか」は利用者の設計として残る。
+AWSがOSやbackupを管理しても、PostgreSQLのCPU、memory、storageなどの容量設計は利用者側に残る。
 
 ```text
 RDS
@@ -664,7 +663,7 @@ key中心で単純だからこそ、AWS側でpartition分散しやすく、サ�
 - [ ] connection管理をしたくない
 - [ ] 使った分だけ払いたい
 
-迷ったら、まずRDSを疑う方が安全なことが多い。理由は、後から聞き方が増えたときにRDSの方が逃げ道が多いからである。
+access patternが定まっていない場合は、RDSを候補に含める。新しい検索条件へ対応する方法を追加しやすいためである。
 
 DynamoDBを選ぶ理由は「NoSQLだから速い」ではなく、「access patternが固定されていて、keyで引く形に落とせるから」である。
 
@@ -673,7 +672,7 @@ DynamoDBを選ぶ理由は「NoSQLだから速い」ではなく、「access pat
 ```text
 デフォルト
   DB: RDS
-  理由: チームのSQL知見、後から聞き方を増やせる逃げ道
+  理由: チームのSQL知識、新しい検索条件へ対応する拡張性
 
 例外
   access patternが固定され、高trafficやTTLが効くならDynamoDB
@@ -690,11 +689,11 @@ DynamoDBを選ぶ理由は「NoSQLだから速い」ではなく、「access pat
 
 違う。attributeは柔軟だが、key設計は厳密に必要である。設計をサボるとScanしかできなくなる。
 
-### 8.2 DynamoDBでもRDSっぽくできるのでは
+### 8.2 DynamoDBをRDSと同様に使えるか
 
 できる。user table、order tableのように分けて置くこともできるし、GSIを増やせばいろんな引き方も作れる。
 
-ただし、RDSっぽくするほど、**RDSがやってくれていた仕事をアプリ側でやる**ことになる。
+ただし、RDSに近い機能をDynamoDB上で実装するほど、**RDSが提供する整合性制約やquery処理をアプリケーション側で実装する**ことになる。
 
 たとえば注文とuser名を一緒に出す場合、RDSならjoinで済む。DynamoDBなら、status用GSIで注文を取り、user_idを集め、userを別途まとめて取り、アプリ側でくっつける。
 
@@ -702,13 +701,13 @@ DynamoDBを選ぶ理由は「NoSQLだから速い」ではなく、「access pat
 
 制約も違う。RDSは「存在しないuser_idの注文は入らない」をforeign keyで守れる。DynamoDBはアプリ側で確認するしかない。
 
-逆にRDSでDynamoDBっぽく、keyだけで引く使い方もできる。ただし接続数、instance scale、TTL、運用はRDSのままである。
+RDSでもDynamoDBと同様にkeyを使った検索はできる。ただし接続数、instance scale、TTL、運用方法はRDSのままである。
 
-結局、できるかどうかではなく、**どちらの得意な形に寄せるとアプリが楽になるか**である。
+選定では実現可否だけでなく、**どちらのデータモデルとアクセス方法がアプリケーション要件に適合するか**を評価する。
 
 ### 8.3 RDSはscaleしない
 
-違う。instanceを大きくし、read replicaを足し、cacheを置けばかなりscaleする。苦手なのは、書き込みを無制限に水平分散することである。
+異なる。instanceの拡張、read replica、cacheにより一定のscaleが可能である。一方、書き込みを無制限に水平分散することには制約がある。
 
 ### 8.4 DynamoDBはtransactionできない
 

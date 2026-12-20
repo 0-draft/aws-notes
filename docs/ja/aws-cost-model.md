@@ -21,7 +21,7 @@ AWSコストは、単価表より次の5つで決まる。
 1. **使っていない容量をどれだけ持つか**
 2. **可用性を何倍にするか**
 3. **データをどこへ、どれだけ動かすか**
-4. **運用を自分で持つか、AWSへ買わせるか**
+4. **運用作業を自社で担うか、managed serviceを利用するか**
 5. **将来の利用量をどれだけ約束するか**
 
 EC2、ECS、EKSの単価が近く見えるのは、実質的に同じ計算容量を買っているからである。差が出るのは、空き容量を誰が持ち、運用部品をどれだけ抱えるかである。
@@ -129,6 +129,7 @@ Private Subnetからinternetへ1GB送る
 - リージョンをまたぐと高くなる
 - internetへ出すとさらに高くなる
 - NAT、TGW、PrivateLink、Latticeなどを通るたびに処理料が積む場合がある
+- Direct Connectは接続容量と接続種別に応じたport-hour課金に加え、pay-as-you-goではAWSからの送信量に応じたDTO課金がある。回線事業者の費用も別途確認する。
 
 S3やDynamoDBへGateway Endpointを使うと、NATを通さずに済み、Endpoint料金もかからない。Interface Endpointは時間課金と通信量課金があるが、NATより安くなる場合がある。
 
@@ -332,6 +333,10 @@ ALB/NLBには容量unit課金が別にある。
 
 課金は積み上がる。NAT経由でinternetへ出す場合は、NAT処理料とinternet転送料の両方がかかる。
 
+### 7.3 Direct Connect
+
+Pay-as-you-goではport-hourとData Transfer Out（DTO）が課金される。port-hour単価は接続容量と専用接続 / hosted connectionの区分で異なる。DTOは送信元AWS RegionとDirect Connect locationに依存し、AWSへの転送は$0/GBである。回線事業者やcross-connectの費用は別途発生する。対象の専用接続ではflat-rate pricingも選択でき、指定されたRegionとlocation間のDTOをtier料金に含める。port-hour課金は残る。見積もり時にlocation、capacity、対象経路、課金方式を確認する。
+
 ---
 
 ## 8. コンピュート単価の目安
@@ -353,7 +358,7 @@ LambdaはGB-second課金である。短時間処理では安いが、常時実�
 
 ## 9. 見積もりの出し方
 
-見積もりの本質は、水増しではなく、不確実性を誰が引き受けるか決めることである。
+見積もりでは、利用量や料金の不確実性を考慮し、前提条件と調整可能な項目を明記する。
 
 ### 9.1 点ではなく範囲で出す
 
@@ -423,7 +428,7 @@ Savings Plans、社内割引、Spot削減は、条件が確定する前に見積
 
 後から増えたときに、見積もりミスなのか、利用増なのかを分けられる。
 
-### 9.7 強い見積もりの形
+### 9.7 見積もりに記載する項目
 
 ```text
 前提
@@ -433,11 +438,13 @@ Savings Plans、社内割引、Spot削減は、条件が確定する前に見積
 増える条件
 ```
 
-安く見せて承認を取り、後で超過すると、その超過は見積もり者の責任になる。最初から範囲と前提で出す方が強い。
+承認を得るために費用を過小評価すると、実績との差異の説明が難しくなる。費用範囲と前提条件を明記する。
 
-## 公式料金資料
+## 10. 公式料金資料
 
 - [AWS Pricing Calculator](https://calculator.aws/)
 - [Amazon EKSの料金](https://aws.amazon.com/eks/pricing/)
 - [AWS data transfer pricing](https://aws.amazon.com/ec2/pricing/on-demand/#Data_Transfer)
 - [AWS Savings Plans](https://aws.amazon.com/savingsplans/)
+- [AWS Direct Connectの従量制料金](https://aws.amazon.com/jp/directconnect/pricing/pay-as-you-go/)
+- [AWS Direct Connectの定額料金](https://aws.amazon.com/jp/directconnect/pricing/flat-rate/)

@@ -10,13 +10,13 @@ en_url: /docs/sts-sqs-sns-eventbridge.html
 
 この文書では、一時credentialの取得、仕事のキューイング、通知の配布、イベントのルーティングを区別する。
 
-名前が似ていて混ざりやすい4つを、役割で切り分けるためのメモ。
+各サービスの用途と連携方向を整理する。
 
 ## 0. 概要
 
-> **STSは鍵、SQSは列、SNSは拡声器、EventBridgeは振り分け係。**
+> **STSは一時credentialを発行する。SQSはQueue、SNSは配信、EventBridgeはevent routingを提供する。**
 
-ただし、SNSとEventBridgeはかなり重なる。
+SNSとEventBridgeには機能の重複がある。
 
 ```text
 SNS
@@ -48,7 +48,7 @@ SNSとEventBridgeはどちらも複数へ配れて、どちらも条件で絞れ
 ### 章立て
 
 ```text
-0  全体像と一行
+0  概要
 1  全体像
 2  STS
 3  SQS
@@ -95,7 +95,7 @@ AWSから出る
 
 ## 3. SQS
 
-仕事の待ち行列。送る側と処理する側を切り離す。
+処理待ちメッセージを保持し、送信側と処理側を分離する。
 
 ```text
 API -> SQS -> worker
@@ -127,7 +127,7 @@ worker -> SQS queueからmessageを取り出す
 
 何度も失敗するmessageは、dead-letter queueへ逃がして後で調べる。
 
-SQSは「後でやる仕事を失わずに並べる箱」。
+SQSは、後続処理へ渡すメッセージを保持するQueueである。
 
 ## 4. Pub/Sub
 
@@ -135,15 +135,15 @@ Pub/Subは製品名ではなく、送り方のパターン。Publish / Subscribe
 
 ```text
 Publisher
-  特定のtopicへ投げておく
+  特定のtopicへmessageをpublishする
 
 Subscriber
-  そのtopicを見ておく、または購読登録しておく
+  topicを購読し、配信されたmessageを受け取る
 ```
 
-真ん中にtopicという中継点があるので、PublisherはSubscriberが誰か、何人いるかを知らなくていい。
+topicを介するため、PublisherはSubscriberの個別情報や数を管理する必要がない。
 
-普通のAPI呼び出しだと、注文サービスが相手を全部知って順番に呼ぶ。
+直接呼び出す構成では、注文サービスが各連携先を把握し、個別に呼び出す。
 
 ```text
 注文サービス -> 在庫API
@@ -151,7 +151,7 @@ Subscriber
 注文サービス -> 分析API
 ```
 
-Pub/Subだと、注文サービスはtopicへ1回投げるだけ。受け取りたい側が後から増えても、送る側は変えなくていい。
+Pub/Subでは注文サービスがtopicへpublishする。subscriberの追加時に、publisher側の変更は通常不要である。
 
 ```text
 注文サービス -> topic -> 在庫
@@ -161,7 +161,7 @@ Pub/Subだと、注文サービスはtopicへ1回投げるだけ。受け取り�
 
 ### 4.1 取り出すのか、配られるのか
 
-Pub/Subの本質は、受け取り方ではなく、**PublisherがSubscriberを直接知らなくていいこと**。取り出すか配られるかは実装で変わる。
+Pub/Subでは**PublisherとSubscriberを直接依存させない**。subscriberがmessageをpollするか、brokerがdeliveryするかは実装による。
 
 ```text
 SNS           topicからSubscriberへ配る
@@ -225,21 +225,21 @@ AWSサービスの状態変化を受けたり、SaaSや自前アプリのevent�
 ```text
 SNS
   topicがある
-  Publisherはtopicへ投げる
+  Publisherはtopicへmessageをpublishする
   Subscriberはtopicを購読する
   基本は来たmessageを購読者へ配る
 
 EventBridge
   event busとruleがある
-  Publisherはeventをbusへ投げる
+  Publisherはevent busへeventをpublishする
   ruleがeventの中身を見て、合うtargetへ送る
 ```
 
-一行なら、**SNSはtopicへ投げて配る、EventBridgeはbusへ投げてruleで振り分ける**。
+要点は、**SNSはtopic単位の配信、EventBridgeはevent bus上のruleによるroutingを中心とする**。
 
 ## 7. SNSとEventBridgeの違い
 
-どちらもPub/Subっぽく、どちらもfan-outと条件分岐ができる。
+どちらもPub/Sub形式の配信と条件に基づく振り分けに対応する。
 
 EventBridgeでも1つのeventを複数targetへ配れるし、条件ごとに違うtargetへも送れる。SNSでもfilter policyで購読者ごとにmessageを絞れる。
 
@@ -286,7 +286,7 @@ AWSの状態変化を拾いたい             EventBridge
 大量の単純なfan-outをしたい         SNS
 ```
 
-迷ったら、まず問いを分ける。
+要件を次の観点に分けて確認する。
 
 ```text
 これはidentityの問題か？

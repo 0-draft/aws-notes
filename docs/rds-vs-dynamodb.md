@@ -10,6 +10,8 @@ ja_url: /ja/docs/rds-vs-dynamodb.html
 
 Last reviewed: 2026-12-19
 
+## 0. Overview
+
 Choose between RDS and DynamoDB by comparing the data model, query patterns, consistency requirements, and operating responsibility.
 
 > **RDS lets you ask relational questions later with SQL. DynamoDB asks you to design the questions first and retrieve items by key.**
@@ -32,7 +34,7 @@ This is more than SQL versus NoSQL. Both systems follow indexes and keys. The di
 
 <figure tabindex="0"><img src="{{ '/docs/assets/data-choice.svg' | relative_url }}" alt="RDS and DynamoDB access patterns"><figcaption>RDS lets the database choose a SQL plan; DynamoDB keys encode the planned access pattern.</figcaption></figure>
 
-## 0.1 How Redis differs
+### 0.1 How Redis differs
 
 DynamoDB resembles Redis in that both can retrieve data by key, but they fill different roles.
 

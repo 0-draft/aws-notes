@@ -10,6 +10,8 @@ ja_url: /ja/docs/sts-sqs-sns-eventbridge.html
 
 This note separates temporary credentials, queued work, notification fan-out, and event routing. The names are easy to mix up because SNS and EventBridge overlap in what they can deliver.
 
+## 0. Quick distinction
+
 > **STS issues credentials; SQS holds a queue; SNS is a loudspeaker; EventBridge routes events.**
 
 SNS is centered on distributing a publication and can filter subscriptions. EventBridge is centered on matching event content to rules and can also fan out. “Distribute” and “route” are different emphases, not mutually exclusive capabilities.
@@ -29,6 +31,7 @@ SNS is centered on distributing a publication and can filter subscriptions. Even
 8. Selection guide
 9. Common combinations
 10. Operational notes
+11. Official documentation
 
 ## 1. Service roles
 
