@@ -41,7 +41,7 @@ en_url: /docs/aws-vpc-networking.html
 
 ### 図で見る全体像
 
-<figure><img src="{{ '/docs/assets/vpc-networking.svg' | relative_url }}" alt="AWSネットワークの接続方式"><figcaption>ルーティング接続とサービス単位の接続。</figcaption></figure>
+<figure><img src="{{ '/docs/assets/ja/vpc-networking.svg' | relative_url }}" alt="AWSネットワークの接続方式"><figcaption>ルーティング接続とサービス単位の接続。</figcaption></figure>
 
 この図で分けるべきなのは、接続方式と入口と許可である。
 
@@ -1014,7 +1014,7 @@ Gateway Endpointはオンプレミスからは使えない。Gateway Endpointは
 
 アプリが「Direct Connectを使え」と指定するわけではない。宛先IPを見て、オンプレミス側ルータが出口を選ぶ。
 
-![Direct Connectに送る、の正体](assets/dx-packet-journey.svg)
+<figure><img src="{{ '/docs/assets/dx-packet-journey.svg' | relative_url }}" alt="Direct Connectを通るパケットの経路"><figcaption>Direct Connectで運ばれるパケットの流れ。</figcaption></figure>
 
 論理的には、次の順で宛先と出口が決まる。
 
@@ -1099,7 +1099,7 @@ DNS設定がないと、S3の名前がインターネット側のアドレスへ
 
 ルータ間が回線である。回線を流れるのは、L3のIPパケットを包んだL2フレームを、L1信号にしたものである。
 
-![DXを流れるのは、包み直されたIPパケット](assets/dx-layers.svg)
+<figure><img src="{{ '/docs/assets/dx-layers.svg' | relative_url }}" alt="Direct Connectでのレイヤーごとのカプセル化"><figcaption>レイヤーごとのカプセル化と転送。</figcaption></figure>
 
 ```text
 アプリのデータ

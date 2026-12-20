@@ -41,7 +41,7 @@ STSだけidentity側で、残り3つはmessage/event側。
 
 ### 図で見る全体像
 
-<figure><img src="{{ '/docs/assets/event-delivery.svg' | relative_url }}" alt="イベント配送とIdentityのサービス"><figcaption>メッセージ配送とidentityは別の層。</figcaption></figure>
+<figure><img src="{{ '/docs/assets/ja/event-delivery.svg' | relative_url }}" alt="イベントの配送方式とSTSの役割"><figcaption>イベント配送と認証情報の発行は別の流れ。</figcaption></figure>
 
 SNSとEventBridgeはどちらも複数へ配れて、どちらも条件で絞れる。違いは、SNSがtopic中心の配布、EventBridgeがevent内容とrule中心のroutingという重心にある。
 

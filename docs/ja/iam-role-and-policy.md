@@ -22,7 +22,7 @@ Permissions Policy  入った主体が何をできるか
 
 ### 図で見る全体像
 
-<figure><img src="{{ '/docs/assets/iam-role-flow.svg' | relative_url }}" alt="IAM Roleの信頼と権限の流れ"><figcaption>Roleを渡す許可と引き受ける許可は別の判定。</figcaption></figure>
+<figure><img src="{{ '/docs/assets/ja/iam-role-flow.svg' | relative_url }}" alt="IAM Roleの信頼と権限の流れ"><figcaption>Roleを渡す許可と引き受ける許可は、それぞれ別に確認される。</figcaption></figure>
 
 ### 章立て
 

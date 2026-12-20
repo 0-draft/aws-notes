@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 390" role="img" aria-labelledby="title desc">
+  <title id="title">IAM Roleの信頼と許可の流れ</title><desc id="desc">運用者がRoleをECSへ渡す。ECSが信頼ポリシーを確認し、STSが一時認証情報を発行する。Taskは許可された操作でAWSリソースを呼び出す。</desc>
+  <defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 9 4.5 0 9z" fill="#526477"/></marker></defs>
+  <rect width="1180" height="390" rx="18" fill="#fff"/><text x="30" y="42" fill="#17212b" font-family="Arial,sans-serif" font-size="20" font-weight="700">Roleの引き受けには2つのポリシー確認がある</text>
+  <rect x="30" y="100" width="150" height="84" rx="10" fill="#f2f6fa" stroke="#527da8" stroke-width="3"/><text x="105" y="135" text-anchor="middle" fill="#17212b" font-family="Arial,sans-serif" font-size="14" font-weight="700">担当者 / CI</text><text x="105" y="159" text-anchor="middle" fill="#526477" font-family="Arial,sans-serif" font-size="12">デプロイする主体</text>
+  <path d="M180 142h70" stroke="#526477" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="260" y="100" width="170" height="84" rx="10" fill="#fff7ed" stroke="#ec7211" stroke-width="3"/><text x="345" y="135" text-anchor="middle" fill="#17212b" font-family="Arial,sans-serif" font-size="14" font-weight="700">iam:PassRole</text><text x="345" y="159" text-anchor="middle" fill="#526477" font-family="Arial,sans-serif" font-size="12">このRoleを渡せるか</text>
+  <path d="M430 142h70" stroke="#526477" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="510" y="100" width="150" height="84" rx="10" fill="#f2f6fa" stroke="#527da8" stroke-width="3"/><text x="585" y="135" text-anchor="middle" fill="#17212b" font-family="Arial,sans-serif" font-size="14" font-weight="700">Amazon ECS</text><text x="585" y="159" text-anchor="middle" fill="#526477" font-family="Arial,sans-serif" font-size="12">Task Roleの引き受け元</text>
+  <path d="M660 142h70" stroke="#526477" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="740" y="100" width="170" height="84" rx="10" fill="#fff7ed" stroke="#ec7211" stroke-width="3"/><image href="../aws-icons/Arch_AWS-Identity-and-Access-Management_48.svg" x="752" y="118" width="48" height="48"/><text x="808" y="135" fill="#17212b" font-family="Arial,sans-serif" font-size="13" font-weight="700">Trust Policy</text><text x="808" y="159" fill="#526477" font-family="Arial,sans-serif" font-size="12">誰が引き受けられるか</text>
+  <path d="M910 142h70" stroke="#526477" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="990" y="100" width="155" height="84" rx="10" fill="#f2f6fa" stroke="#527da8" stroke-width="3"/><text x="1067" y="135" text-anchor="middle" fill="#17212b" font-family="Arial,sans-serif" font-size="14" font-weight="700">STS認証情報</text><text x="1067" y="159" text-anchor="middle" fill="#526477" font-family="Arial,sans-serif" font-size="12">一時セッション</text>
+  <path d="M1067 184v68H820" fill="none" stroke="#526477" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="650" y="270" width="320" height="78" rx="10" fill="#fff7ed" stroke="#ec7211" stroke-width="3"/><text x="810" y="301" text-anchor="middle" fill="#17212b" font-family="Arial,sans-serif" font-size="14" font-weight="700">許可ポリシー</text><text x="810" y="325" text-anchor="middle" fill="#526477" font-family="Arial,sans-serif" font-size="12">引受後に何ができるか</text>
+  <path d="M650 309H470" stroke="#526477" stroke-width="3" marker-end="url(#arrow)"/>
+  <rect x="270" y="270" width="190" height="78" rx="10" fill="#f2f6fa" stroke="#527da8" stroke-width="3"/><text x="365" y="301" text-anchor="middle" fill="#17212b" font-family="Arial,sans-serif" font-size="14" font-weight="700">AWSリソース</text><text x="365" y="325" text-anchor="middle" fill="#526477" font-family="Arial,sans-serif" font-size="12">S3・SQS・DynamoDB</text>
+</svg>

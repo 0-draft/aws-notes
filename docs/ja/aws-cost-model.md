@@ -28,7 +28,7 @@ EC2、ECS、EKSの単価が近く見えるのは、実質的に同じ計算容�
 
 ### 図で見る全体像
 
-<figure><img src="{{ '/docs/assets/cost-structure.svg' | relative_url }}" alt="AWSのコスト構造"><figcaption>コストを決める5つの構造要因。</figcaption></figure>
+<figure><img src="{{ '/docs/assets/ja/cost-structure.svg' | relative_url }}" alt="AWSのコスト構造"><figcaption>コストを決める5つの構造要因。</figcaption></figure>
 
 見積もりで先に見るのは、単価の細部よりこの5つの掛け算である。特に、使っていない容量と冗長化の倍率は、単価10%の差より大きく効く。
 

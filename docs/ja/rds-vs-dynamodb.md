@@ -54,7 +54,7 @@ DynamoDB
 
 ### 図で見る全体像
 
-<figure><img src="{{ '/docs/assets/data-choice.svg' | relative_url }}" alt="RDSとDynamoDBのアクセスモデル"><figcaption>RDSはSQL queryを処理し、DynamoDBはkeyでaccess patternを表す。</figcaption></figure>
+<figure><img src="{{ '/docs/assets/ja/data-choice.svg' | relative_url }}" alt="RDSとDynamoDBのデータ検索方法"><figcaption>RDSはSQLで検索し、DynamoDBは検索要件に合わせてキーを設計する。</figcaption></figure>
 
 RDSは「データを正しく置いて、聞き方は後から考える」。DynamoDBは「聞き方を先に決めて、その質問に合う棚へ置く」。
 

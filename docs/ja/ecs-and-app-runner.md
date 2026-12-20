@@ -30,7 +30,7 @@ EKS              建物の運用基盤ごと借りる
 
 ### 図で見る全体像
 
-<figure><img src="{{ '/docs/assets/ecs-service.svg' | relative_url }}" alt="ECSのリクエスト経路とServiceの管理範囲"><figcaption>実線はrequestの流れ、ECS ServiceはTask群を維持する。</figcaption></figure>
+<figure><img src="{{ '/docs/assets/ja/ecs-service.svg' | relative_url }}" alt="ECSのリクエスト経路とServiceの管理範囲"><figcaption>実線はリクエストの経路。ECS Serviceは指定数のTaskを維持する。</figcaption></figure>
 
 実線はrequestの流れ、点線はECSが管理する関係である。ECS Service自体は入口ではなく、Task群を維持する管理単位。
 

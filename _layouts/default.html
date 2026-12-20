@@ -14,7 +14,7 @@
     <a class="skip-link" href="#main">{% if page.lang == 'ja' %}本文へ移動{% else %}Skip to content{% endif %}</a>
     <header class="site-header">
       <a class="brand" href="{% if page.lang == 'ja' %}{{ '/ja/' | relative_url }}{% else %}{{ '/' | relative_url }}{% endif %}" aria-label="{% if page.lang == 'ja' %}AWS Notes ホーム{% else %}AWS Notes home{% endif %}">
-        <span class="brand-mark" aria-hidden="true">A</span>
+        <img class="brand-mark" src="{{ '/assets/favicon.png' | relative_url }}" alt="">
         <span>AWS Notes</span>
       </a>
       <nav aria-label="{% if page.lang == 'ja' %}メインナビゲーション{% else %}Main navigation{% endif %}">
@@ -31,7 +31,7 @@
       {% endif %}
     </main>
     <footer class="site-footer">
-      <span>{% if page.lang == 'ja' %}AWSの構成を、役割と通信の流れから整理する。{% else %}AWS architecture notes organized by responsibility and traffic flow.{% endif %}</span>
+      <span>{% if page.lang == 'ja' %}AWSの構成を、図と通信の流れで読み解く。{% else %}AWS architecture notes, explained with diagrams and traffic flows.{% endif %}</span>
       <a href="{% if page.lang == 'ja' %}{{ '/ja/' | relative_url }}{% else %}{{ '/' | relative_url }}{% endif %}">{% if page.lang == 'ja' %}ホームへ戻る{% else %}Back to home{% endif %}</a>
     </footer>
     <script src="{{ '/assets/js/app.js' | relative_url }}" defer></script>

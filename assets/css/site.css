@@ -25,7 +25,7 @@ button, select { font: inherit; }
 .site-header a { color: white; text-decoration: none; }
 .site-header nav { display: flex; gap: clamp(1rem, 3vw, 2.5rem); font-size: 0.9rem; }
 .brand { display: inline-flex; align-items: center; gap: 0.7rem; font-size: 1.05rem; font-weight: 750; letter-spacing: 0.02em; }
-.brand-mark { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 8px; color: var(--navy); background: #ffb84d; font-weight: 850; }
+.brand-mark { display: block; width: 36px; height: 36px; flex: 0 0 36px; border-radius: 9px; object-fit: cover; }
 .page-shell { width: min(1120px, calc(100% - 2.5rem)); min-height: 72vh; margin: 2.5rem auto 4rem; }
 .home-shell { width: min(1220px, calc(100% - 2.5rem)); margin-top: 0; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 0.65fr); align-items: center; gap: 2rem; padding: clamp(2.5rem, 7vw, 5.5rem) clamp(0.25rem, 4vw, 3rem) 3rem; }

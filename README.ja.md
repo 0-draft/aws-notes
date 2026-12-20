@@ -2,9 +2,9 @@
 
 [English README](README.md)
 
-AWSのネットワーク、コンピュート、データ、メッセージ、Identity、コストを、設計判断に使える形で整理した技術ノート。リポジトリとGitHub Pagesは公開されています。
+AWSのネットワーク、コンピュート、データ、メッセージ、Identity、コストについて、構成を考えるときに調べたことをまとめたノート。リポジトリとGitHub Pagesは公開されています。
 
-GitHub Pages用の構成ガイドは `index.html`、共通レイアウトは `_layouts/`、画面のCSSとJavaScriptは `assets/`、公開設定は `_config.yml` と `.github/workflows/pages.yml` に置く。詳細な説明の正本は引き続き `docs/` のMarkdownとする。初回公開時はRepository SettingsのPagesでSourceをGitHub Actionsに設定する。Pagesで公開した内容はインターネットから閲覧できる。
+サイトの入口は `index.html`、共通レイアウトは `_layouts/`、CSSとJavaScriptは `assets/` に置く。詳細ノートは `docs/` のMarkdownで管理する。GitHub Pagesの公開先はインターネットから閲覧できる。
 
 ## 0. 最初に思い出す一行
 
@@ -16,11 +16,11 @@ GitHub Pages用の構成ガイドは `index.html`、共通レイアウトは `_l
 
 このREADMEは入口と全体像を示す。個別サービスの設定・制約・判断材料は各文書にまとめている。
 
-AWSの部品は、製品名ではなく「何を担当するか」で箱へ入れると混ざりにくい。
+まず、AWSの部品が何をするものかを大まかにつかむ。
 
-![AWS architecture responsibilities overview](docs/assets/architecture-overview.svg)
+![AWS構成の全体図](docs/assets/ja/architecture-overview.svg)
 
-見る順番は、だいたい次でよい。
+参照順は次のとおり。
 
 ```text
 入口と道
@@ -93,7 +93,7 @@ Identity
 | IAM RoleとPolicy | 0. 全体像、1. RoleとPolicyの本質 | 4. ECS Task Role、5. PassRole、6. Confused deputy | 8. よくある誤解 |
 | AWSコスト | 0. 結論、1〜5. コストの構造 | 6. EC2 / ECS / EKS、9. 見積もり | 7〜8. 単価の目安 |
 
-各文書は、だいたい次の順で読めるようにしている。
+各文書は、次の順に構成している。
 
 ```text
 0章  一行と全体図
@@ -106,7 +106,7 @@ Identity
 
 | 知りたいこと | 見る文書 |
 |---|---|
-| 別VPC・別アカウントからどう届くか | [VPCネットワーク](docs/ja/aws-vpc-networking.md) 4〜9章 |
+| 別VPC・別アカウントからどう届くか | [VPCネットワーク](docs/ja/aws-vpc-networking.md) 3〜9章 |
 | オンプレミスからPrivate IPでAWSへ届くか | [VPCネットワーク](docs/ja/aws-vpc-networking.md) 10章 |
 | S3へPrivateに接続するか | [VPCネットワーク](docs/ja/aws-vpc-networking.md) 7章、10章 |
 | SGを開けたのに届かない | [VPCネットワーク](docs/ja/aws-vpc-networking.md) 1章、14章 |
@@ -176,4 +176,26 @@ AWSサービスへPrivateに届く
 - 料金はリージョン、時期、契約、割引で変わる。金額を使う前にAWS公式料金ページで再確認する。
 - 会社に既存のTransit Gateway、Shared VPC、CIDR管理、出口制御がある場合は、それが技術選択より先に効く。
 - ネットワーク到達性と、呼び出し元の認証・認可は別問題。SGやPrivateLinkを通ったことは、workload identityを証明しない。
-- 新しい話題は、まず壁打ちで本質を整理してから文書へ入れる。文書へ入れる場合は、全体図、章立て、READMEの入口も合わせて更新する。
+- 新しい話題を追加する際は、内容を確認し、全体図、章立て、READMEの案内も合わせて更新する。
+
+## 図の作り方
+
+構成図にはAWS公式の[Architecture Icons](https://aws.amazon.com/architecture/icons/)を使う。アイコンの色は変更せず、図の中で実際に使うサービスだけを載せる。通信の経路は実線、制御や設定の関係は破線で示す。VPCやサービスの境界を囲み、図ごとに扱う範囲を絞る。図の説明文には、画像だけでは伝わらない要点を書く。アイコンの入手元とパッケージの版は[記録](docs/assets/aws-icons/README.md)にまとめている。
+
+## リポジトリ構成
+
+```text
+.
+├── .github/workflows/  GitHub Pagesのbuildとdeploy
+├── _layouts/           共通ヘッダー、言語切り替え、フッター
+├── assets/             CSS、JavaScript、favicon
+├── docs/               英語版Markdown
+│   ├── ja/             日本語版Markdown
+│   └── assets/         AWSアイコンと日英の構成図
+├── index.html          英語トップページ
+├── ja/index.html       日本語トップページ
+├── README.md           英語版リポジトリ案内
+└── README.ja.md        日本語版リポジトリ案内
+```
+
+GitHub Actionsが`main`の更新をビルドしてPagesへ公開する。リポジトリと公開サイトはインターネットから閲覧できるため、認証情報、顧客情報、非公開のホスト名やIPアドレスは登録しない。
