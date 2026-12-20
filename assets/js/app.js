@@ -178,7 +178,7 @@
 
     if (useCase === "vpc" && overlap === "yes") {
       model = {
-        ...cases.service,
+        ...(locale === "ja" ? cases.service : englishModels.service),
         title: "CIDR重複の解消、またはPrivateLink",
         summary: "CIDRが重複したVPC同士は通常のIP routingで接続できません。複数サービスへの接続が必要ならCIDR再設計を検討し、単一サービスならPrivateLinkを候補にします。",
         note: "PeeringやTGWへ接続する前に、全社CIDR割当と既存routeを確認します。PrivateLinkでは接続元へサービス単位の入口を作ります。",
@@ -186,7 +186,7 @@
       if (locale === "en") Object.assign(model, { title: "Resolve CIDR overlap or use PrivateLink", summary: "VPCs with overlapping CIDRs cannot use ordinary IP routing between them. For several services, consider CIDR redesign; for one service, consider PrivateLink.", note: "Check the organization-wide CIDR allocation and existing routes before choosing peering or TGW. PrivateLink provides a service-specific entry point." });
     } else if (useCase === "vpc" && overlap === "unknown") {
       model = {
-        ...cases.vpc,
+        ...(locale === "ja" ? cases.vpc : englishModels.vpc),
         title: "CIDR重複を確認してから選択",
         summary: "PeeringとTransit Gatewayで通常のIP routingを行う場合は、接続するCIDRが重複していないことが前提です。CIDR台帳と既存routeを確認します。",
         note: "CIDRが重複していれば再設計またはPrivateLinkを検討します。重複せず既存TGWがあれば、中央の接続方針を優先して確認します。",
@@ -194,7 +194,7 @@
       if (locale === "en") Object.assign(model, { title: "Check CIDR overlap before choosing", summary: "Ordinary IP routing through peering or Transit Gateway requires non-overlapping CIDRs. Review the address inventory and existing routes first.", note: "If ranges overlap, consider redesign or PrivateLink. If they do not and a TGW exists, start with its central connectivity policy." });
     } else if (useCase === "vpc" && hasHub === "no") {
       model = {
-        ...cases.vpc,
+        ...(locale === "ja" ? cases.vpc : englishModels.vpc),
         title: "VPC Peeringを比較",
         summary: "少数のVPCを一対一で接続する場合はPeeringが候補です。接続数や経路管理が増える場合はTransit Gatewayを比較します。",
         nodes: ["接続元VPC", "VPC Peering", "サービスVPC"],
