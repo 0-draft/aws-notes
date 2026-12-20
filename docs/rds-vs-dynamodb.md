@@ -1,6 +1,14 @@
+---
+layout: default
+title: RDS vs DynamoDB
+permalink: /docs/rds-vs-dynamodb.html
+---
+
 # RDS vs DynamoDB
 
 最終確認: 2026-12-19
+
+この文書では、データモデル、問い合わせ方、整合性、運用負荷を要件に照らし、RDSとDynamoDBのどちらを選ぶか判断する。
 
 ## 0. 一行で思い出す
 

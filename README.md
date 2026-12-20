@@ -2,6 +2,8 @@
 
 AWSのネットワーク、コンピュート、データ、メッセージ、Identity、コストで忘れやすいことを、判断できる形で残すためのprivate notes。
 
+GitHub Pages用の構成ガイドは `index.html`、共通レイアウトは `_layouts/`、画面のCSSとJavaScriptは `assets/`、公開設定は `_config.yml` と `.github/workflows/pages.yml` に置く。詳細な説明の正本は引き続き `docs/` のMarkdownとする。初回公開時はRepository SettingsのPagesでSourceをGitHub Actionsに設定する。Pagesで公開した内容はインターネットから閲覧できる。
+
 ## 0. 最初に思い出す一行
 
 > **TGWは道、PrivateLinkは窓口。  
@@ -113,6 +115,7 @@ Identity
    - Task Definition、Task、Service、Cluster
    - Fargate、Task RoleとExecution Role
    - App Runner、ECS Express Modeとの違い
+   - Fargate TaskのNAT / VPC Endpointによる通信経路
 3. [RDS vs DynamoDB](docs/rds-vs-dynamodb.md)
    - SQLで後から聞くDBと、keyで引くDBの違い
    - Redisとの違い、棚の並び方としてのkey設計
@@ -180,7 +183,7 @@ Identity
 | オンプレミスからAWSのPrivate IPへ接続したい | [Direct Connect / VPN](docs/aws-vpc-networking.md#10-direct-connectとオンプレミス接続) | BGP経路、冗長性、DNS、復路 |
 | オンプレミスからS3へPrivate接続したい | [S3 Interface Endpoint](docs/aws-vpc-networking.md#102-オンプレミスからs3へ上げる例) | DNSがEndpoint IPを返すこと、Endpoint policy、IAM/S3 policy |
 | 名前解決はできるがTCP接続できない | [症状別切り分け](docs/aws-vpc-networking.md#141-症状から始める) | route、SG/NACL、LB listener、target health、戻り経路 |
-| Taskが起動するが外部サービスへ出られない | [ECSとApp Runner](docs/ecs-and-app-runner.md#13-fargateのネットワーク到達性) | NATまたは必要なVPC Endpoint、DNS、Task SG、IAM |
+| Taskが起動するが外部サービスへ出られない | [ECSとApp Runner](docs/ecs-and-app-runner.md#16-fargateのネットワーク到達性) | NATまたは必要なVPC Endpoint、DNS、Task SG、IAM |
 | DBの問い合わせ方が先に決まっている | [RDS vs DynamoDB](docs/rds-vs-dynamodb.md#7-判断チェックリスト) | access pattern、整合性、transaction、運用担当 |
 | 1つの出来事を複数consumerへ届けたい | [SNSとEventBridge](docs/sts-sqs-sns-eventbridge.md#7-snsとeventbridgeの違い) | fanout中心か、event routing中心か、retry/DLQ |
 | 想定より請求が増えた | [AWSコスト](docs/aws-cost-model.md#9-見積もりの出し方) | 稼働時間、AZ数、NAT/Endpoint、データ転送、保持期間 |

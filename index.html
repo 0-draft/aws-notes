@@ -1,0 +1,150 @@
+---
+layout: default
+title: 構成ガイド
+permalink: /
+---
+
+<section class="hero">
+  <div>
+    <p class="eyebrow">AWS notes · architecture guide</p>
+    <h1>構成を、要件から選ぶ。</h1>
+    <p class="hero-copy">接続範囲や障害の症状から、確認すべきAWSの仕組みとノートへ移動できます。図は通信の流れとネットワーク境界を示します。</p>
+  </div>
+  <aside class="hero-aside">
+    <strong>設計の入口</strong>
+    道を作るか、サービスの窓口だけを作るか。まず通信の範囲を決めます。
+  </aside>
+</section>
+
+<section id="decision" class="section" aria-labelledby="decision-title">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">Architecture selector</p>
+      <h2 id="decision-title">要件から構成を選ぶ</h2>
+      <p>接続先と必要な範囲を選択してください。結果に方式、確認点、関連ノートを表示します。</p>
+    </div>
+  </div>
+  <div class="decision-grid">
+    <form class="surface controls" id="architecture-form">
+      <label for="use-case">接続要件</label>
+      <select id="use-case" name="use-case">
+        <option value="vpc">複数のサービスがある別VPCへ接続</option>
+        <option value="service">別VPCへ特定のサービスだけ公開</option>
+        <option value="onprem-s3">オンプレミスからS3へPrivate接続</option>
+        <option value="aws-service">VPC内からAWSサービスへPrivate接続</option>
+      </select>
+
+      <label for="cidr-overlap">接続するVPCのCIDR</label>
+      <select id="cidr-overlap" name="cidr-overlap">
+        <option value="no">重複しない</option>
+        <option value="yes">重複している</option>
+        <option value="unknown">未確認</option>
+      </select>
+      <p class="help-text">CIDRの重複はPeeringやTGWの選択に影響します。オンプレミス接続ではVPC側のCIDRを対象にします。</p>
+
+      <label for="hub-exists">中央TGW</label>
+      <select id="hub-exists" name="hub-exists">
+        <option value="yes">既存TGWがある</option>
+        <option value="no">既存TGWがない</option>
+        <option value="unknown">未確認</option>
+      </select>
+      <p class="help-text">既存のネットワーク基盤や運用ルールがある場合は、個別接続より先に確認します。</p>
+    </form>
+
+    <section class="result-card" aria-live="polite" aria-atomic="false" aria-labelledby="result-title">
+      <div class="result-copy">
+        <p class="eyebrow" id="result-kicker">推奨する方式</p>
+        <h3 id="result-title">Transit Gateway</h3>
+        <p id="result-summary"></p>
+        <a id="result-link" class="result-link" href="{{ '/docs/aws-vpc-networking.html' | relative_url }}">関連ノートを開く <span aria-hidden="true">→</span></a>
+        <p class="decision-note" id="result-note"></p>
+      </div>
+      <svg id="architecture-diagram" class="architecture" viewBox="0 0 960 330" role="img" aria-labelledby="diagram-title diagram-desc" xmlns="http://www.w3.org/2000/svg">
+        <title id="diagram-title">接続構成図</title>
+        <desc id="diagram-desc">接続元から接続先までの通信の流れを示す図です。</desc>
+      </svg>
+      <p class="diagram-caption">選択した構成の通信経路。ネットワーク境界を枠で示す。</p>
+    </section>
+  </div>
+</section>
+
+<section id="symptoms" class="section" aria-labelledby="symptoms-title">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">Troubleshooting</p>
+      <h2 id="symptoms-title">症状から確認する</h2>
+      <p>失敗した段階に合わせて、確認箇所を絞ります。</p>
+    </div>
+  </div>
+  <div class="symptom-list">
+    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#141-症状から始める' | relative_url }}"><span>DNS名が引けない、またはPublic IPになる</span><span>DNS設定 →</span></a>
+    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#141-症状から始める' | relative_url }}"><span>TCP接続がtimeoutする</span><span>経路・filter →</span></a>
+    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#141-症状から始める' | relative_url }}"><span>接続後にTLSエラーになる</span><span>TLS・名前 →</span></a>
+    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#141-症状から始める' | relative_url }}"><span>片方向だけ通信できる</span><span>復路・NACL →</span></a>
+    <a class="symptom" href="{{ '/docs/ecs-and-app-runner.html#16-fargateのネットワーク到達性' | relative_url }}"><span>Fargate TaskからAWS APIへ接続できない</span><span>Task Role・Endpoint →</span></a>
+    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#145-privatelinkで届かない' | relative_url }}"><span>PrivateLink Endpointが利用できない</span><span>acceptance・DNS →</span></a>
+  </div>
+</section>
+
+<section id="library" class="section" aria-labelledby="library-title">
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">Reference notes</p>
+      <h2 id="library-title">ノート一覧</h2>
+      <p>役割の説明から方式比較、判断、トラブルシュートへ進める構成です。</p>
+    </div>
+  </div>
+  <div class="filter-row">
+    <label class="visually-hidden" for="note-search">ノートを検索</label>
+    <input class="search-input" id="note-search" type="search" placeholder="例: IAM、DNS、料金、DynamoDB" autocomplete="off">
+    <label class="visually-hidden" for="note-category">カテゴリで絞り込む</label>
+    <select class="filter-select" id="note-category">
+      <option value="all">すべてのカテゴリ</option>
+      <option value="network">ネットワーク</option>
+      <option value="compute">コンピュート</option>
+      <option value="data">データ</option>
+      <option value="messaging">メッセージ・イベント</option>
+      <option value="identity">Identity</option>
+      <option value="cost">コスト</option>
+    </select>
+  </div>
+  <div class="card-grid" id="note-grid">
+    <article class="note-card" data-category="network" data-search="vpc subnet route table security group alb nlb peering tgw transit gateway privatelink endpoint lattice shared vpc direct connect dns network">
+      <div class="tag-row"><span class="tag">ネットワーク</span><span class="tag">設計・障害切り分け</span></div>
+      <h3>VPCネットワーク</h3>
+      <p>VPCの基本部品、接続方式、Direct Connect、代表構成、症状別の確認順。</p>
+      <a href="{{ '/docs/aws-vpc-networking.html' | relative_url }}">ノートを開く →</a>
+    </article>
+    <article class="note-card" data-category="compute" data-search="ecs task fargate app runner express mode container service cluster iam network">
+      <div class="tag-row"><span class="tag">コンピュート</span><span class="tag">実行・配備</span></div>
+      <h3>ECSとApp Runner</h3>
+      <p>Task、Service、Fargateの役割と、実行環境のネットワーク到達性。</p>
+      <a href="{{ '/docs/ecs-and-app-runner.html' | relative_url }}">ノートを開く →</a>
+    </article>
+    <article class="note-card" data-category="data" data-search="rds dynamodb redis database sql key query gsi consistency transaction">
+      <div class="tag-row"><span class="tag">データ</span><span class="tag">データモデル</span></div>
+      <h3>RDSとDynamoDB</h3>
+      <p>問い合わせ方、データモデル、整合性、運用、コストから選択する。</p>
+      <a href="{{ '/docs/rds-vs-dynamodb.html' | relative_url }}">ノートを開く →</a>
+    </article>
+    <article class="note-card" data-category="messaging" data-search="sts sqs sns eventbridge pubsub queue topic routing message event">
+      <div class="tag-row"><span class="tag">メッセージ・イベント</span><span class="tag">非同期</span></div>
+      <h3>STS / SQS / SNS / EventBridge</h3>
+      <p>一時credential、Queue、Pub/Sub、event routingの役割と組み合わせ。</p>
+      <a href="{{ '/docs/sts-sqs-sns-eventbridge.html' | relative_url }}">ノートを開く →</a>
+    </article>
+    <article class="note-card" data-category="identity" data-search="iam role policy trust assume passrole confused deputy task workload identity">
+      <div class="tag-row"><span class="tag">Identity</span><span class="tag">認証・認可</span></div>
+      <h3>IAM RoleとPolicy</h3>
+      <p>信頼ポリシー、権限ポリシー、PassRole、resource policyを分けて整理。</p>
+      <a href="{{ '/docs/iam-role-and-policy.html' | relative_url }}">ノートを開く →</a>
+    </article>
+    <article class="note-card" data-category="cost" data-search="cost pricing ec2 ecs eks nat gateway transfer savings plans spot estimate">
+      <div class="tag-row"><span class="tag">コスト</span><span class="tag">見積もり</span></div>
+      <h3>AWSコストの考え方</h3>
+      <p>容量、可用性、データ移動、運用、契約条件から見積もりを組み立てる。</p>
+      <a href="{{ '/docs/aws-cost-model.html' | relative_url }}">ノートを開く →</a>
+    </article>
+    <p class="empty-state" id="no-notes" hidden>条件に合うノートはありません。</p>
+  </div>
+</section>

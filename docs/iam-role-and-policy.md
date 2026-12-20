@@ -1,4 +1,12 @@
+---
+layout: default
+title: IAM RoleとPolicy
+permalink: /docs/iam-role-and-policy.html
+---
+
 # IAM RoleとPolicy
+
+この文書では、Roleを引き受ける条件、引き受けた後の権限、resource側の許可を分けて考える。
 
 ## 0. 一行で思い出す
 

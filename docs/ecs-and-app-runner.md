@@ -1,6 +1,14 @@
+---
+layout: default
+title: ECSとApp Runner
+permalink: /docs/ecs-and-app-runner.html
+---
+
 # ECSとApp Runner
 
-最終確認: 2026-12-19
+最終確認: 2026-12-20
+
+この文書では、ECSでTaskを維持する仕組みと、App Runner / ECS Express Modeとの運用境界を整理する。
 
 ## 0. 一行で思い出す
 
@@ -200,6 +208,22 @@ Node運用を持ちたくないのでECS Fargateを選んだ
 代償としてAWS依存と単位コストを受け入れる
 ```
 
+### 1.6 Fargateのネットワーク到達性
+
+Fargate TaskをPrivate Subnetへ配置しても、ECR、CloudWatch Logs、Secrets Managerなどへの経路が自動で用意されるわけではない。Taskから必要なサービスへの通信方法を決める。
+
+```text
+Private SubnetのTask
+  ├─ NAT Gateway経由でAWS APIへ出る
+  └─ Interface / Gateway Endpointを経由して必要なAWSサービスへ出る
+```
+
+NAT Gatewayは複数の宛先へ出る汎用経路になり、処理量とAZ間通信に応じた費用が発生する。VPC Endpointは対象サービスへの経路を限定できるが、Endpointの時間料金やデータ処理料金、DNS、Endpoint policyを考慮する。どちらを選ぶかは、必要な宛先、AZ構成、通信量、運用方針で決める。
+
+ECRからprivate imageを取得する場合は、ECRのInterface Endpointに加えてimage layerを取得するS3 Gateway Endpointも必要になる。`awslogs`でCloudWatch Logsへ送り、internet gatewayもNATも使わない構成では、Logs Interface Endpointも用意する。利用するplatform versionやdual-stack構成で条件が変わるため、Endpoint一覧は[Amazon ECRとECSの公式要件](#5-公式ドキュメント)で確認する。
+
+Taskが起動しない場合は、ECR認証、image pull、Execution Role、Logs経路を確認する。起動後にアプリからAWS APIへ接続できない場合は、Task Role、route、Endpoint/NAT、DNS、SG、Endpoint policyを順に切り分ける。
+
 ---
 
 ## 2. App Runnerとの違い
@@ -323,3 +347,6 @@ ECSは定義が多い分、その境界が見える。どこをAWSへ預け、�
 
 - [AWS App Runner availability change](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html)
 - [Choosing an AWS container service](https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-container-service.html)
+- [Amazon ECS task networking options for Fargate](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-networking.html)
+- [Amazon ECR interface VPC endpoints](https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html)
+- [Amazon ECS interface VPC endpoints](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/vpc-endpoints.html)

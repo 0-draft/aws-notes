@@ -1,4 +1,12 @@
+---
+layout: default
+title: STS / SQS / SNS / EventBridge
+permalink: /docs/sts-sqs-sns-eventbridge.html
+---
+
 # STS / SQS / SNS / EventBridge
+
+この文書では、一時credentialの取得、仕事のキューイング、通知の配布、イベントのルーティングを区別する。
 
 名前が似ていて混ざりやすい4つを、役割で切り分けるためのメモ。
 

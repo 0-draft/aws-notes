@@ -1,0 +1,10 @@
+title: AWSノート
+description: AWSの構成を役割と判断基準から整理する技術ノート
+url: https://0-draft.github.io
+baseurl: /aws-notes
+markdown: kramdown
+permalink: pretty
+exclude:
+  - README.md
+  - .github
+  - .git

@@ -1,3 +1,9 @@
+---
+layout: default
+title: AWS VPCネットワーク詳細
+permalink: /docs/aws-vpc-networking.html
+---
+
 # AWS VPCネットワーク詳細
 
 最終確認: 2026-12-20
@@ -1450,9 +1456,9 @@ Interface Endpoint
 
 HTTP host/path routing、WAF、ALB認証連携などが必要な場合の構成である。部品が増えるため、NLBだけで足りない理由を明確にする。
 
-### 13.4 例で追う: 社内APIをPrivateLinkで公開する
+### 13.4 構成例: PrivateLinkで社内APIを公開する
 
-接続元VPCと提供側VPCのCIDRが重複していて、提供側はAPIだけ公開したいとする。VPC全体のrouteを共有せず、提供側NLBをEndpoint Serviceとして登録し、接続元にInterface Endpointを作る。
+接続元VPCと提供側VPCのCIDRが重複し、提供側がAPIだけを公開する場合を考える。VPC全体のrouteを共有せず、提供側NLBをEndpoint Serviceとして登録し、接続元にInterface Endpointを作る。
 
 ```text
 consumer VPC                         provider VPC
@@ -1469,9 +1475,9 @@ App -> Interface Endpoint -> AWS PrivateLink -> NLB -> API targets
 
 確認時は、PrivateLinkの接続状態、Endpoint ENIのSG、NLB listener、target health、TLS名の順で見る。PrivateLinkを作っただけではAPI認証は済まない。API tokenやmTLSなどは別に必要である。
 
-### 13.5 例で追う: オンプレミスからS3へPrivate接続する
+### 13.5 構成例: オンプレミスからS3へPrivate接続する
 
-オンプレミスのupload workerが東京リージョンのS3へ接続し、社内の出口からinternetへ出したくない構成を考える。Direct ConnectとTGWを経由し、接続用VPCのS3 Interface Endpointへ到達させる。
+オンプレミスのupload workerから東京リージョンのS3へ接続する。internetを経由させず、Direct ConnectとTGWを通して接続用VPCのS3 Interface Endpointへ到達させる。
 
 ```text
 upload worker -> on-prem router -> DX -> TGW -> endpoint VPC
@@ -1486,9 +1492,9 @@ upload worker -> on-prem router -> DX -> TGW -> endpoint VPC
 
 DNSだけPrivateにしても経路がなければ届かず、経路だけあってもS3への認可がなければ書き込めない。Gateway EndpointはVPC内のroute table用なので、このオンプレミスからの入口にはならない。
 
-### 13.6 例で追う: 既存TGWに新VPCを参加させる
+### 13.6 構成例: 新しいVPCを既存TGWへ接続する
 
-複数の社内サービスへ接続する新VPCなら、中央TGWへ参加させるのが自然なことが多い。ただしattachment作成だけでは通信できない。
+複数の社内サービスへ接続する新VPCを、中央TGWへ接続する。attachment作成だけでは通信できない。
 
 ```text
 新VPC route -> TGW attachment -> TGW route table -> service VPC
@@ -1501,7 +1507,7 @@ VPC側subnet route、TGW attachment subnet、TGW route table association、propa
 
 ## 14. 障害切り分け
 
-最初に症状を分類する。すべての通信に同じ確認手順を当てるより、失敗した段階を絞る方が早い。
+症状から失敗した段階を絞り、該当する設定を確認する。
 
 ### 14.1 症状から始める
 
