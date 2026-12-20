@@ -21,7 +21,7 @@ flowchart TB
         DNS["Route 53<br/>住所"]
         Route["Route Table<br/>道"]
         SG["Security Group<br/>宛先のドア"]
-        Link["Peering / TGW / PrivateLink<br/>VPC同士の接続"]
+        Link["Peering / TGW / PrivateLink / Direct Connect<br/>VPC同士・オンプレミスとの接続"]
     end
 
     subgraph Compute["コンピュート: 何を動かし続けるか"]
@@ -99,6 +99,7 @@ Identity
    - VPC Peering、Transit Gateway、PrivateLink
    - Interface EndpointとGateway Endpoint
    - VPC Lattice、Shared VPC
+   - Direct Connect、VIF、BGP、オンプレミスからS3へのPrivate接続
    - 構築シーケンス、通信シーケンス、障害切り分け
 2. [ECSとApp Runner](docs/ecs-and-app-runner.md)
    - ECSはcontainerのdesired stateを維持するcontroller
@@ -133,7 +134,7 @@ Identity
 
 | 文書 | 最初に見る章 | 判断に使う章 | 困ったときに見る章 |
 |---|---|---|---|
-| VPCネットワーク | 0. 全体像、1. 基本部品 | 10. 方式比較、11. 判断順序、12. 代表構成 | 13. 障害切り分け、14. よくある誤解 |
+| VPCネットワーク | 0. 全体像、1. 基本部品、10. Direct Connect | 11. 方式比較、12. 判断順序、13. 代表構成 | 14. 障害切り分け、15. よくある誤解 |
 | ECSとApp Runner | 0. 全体像、1. ECSの本質 | 2. App Runnerとの違い、3. 移行案件での見方 | 4. よくある誤解 |
 | AWSコスト | 0. 結論、1〜5. コストの構造 | 6. EC2 / ECS / EKS、9. 見積もり | 7〜8. 単価の目安 |
 | RDS vs DynamoDB | 0. 全体像、3. 設計の順序 | 4. 例で比べる、7. 判断チェックリスト | 8. よくある誤解 |

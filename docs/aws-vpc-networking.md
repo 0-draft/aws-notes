@@ -1,6 +1,6 @@
 # AWS VPCネットワーク詳細
 
-最終確認: 2026-12-19
+最終確認: 2026-12-20
 
 ## 0. 一行で思い出す
 
@@ -75,13 +75,14 @@ IAM / mTLS / アプリ認証       呼び出し元が誰か
 7  Interface EndpointとGateway Endpoint
 8  VPC Lattice
 9  Shared VPC
-10 方式比較
-11 移行ケースでの判断順序
-12 代表構成
-13 障害切り分け
-14 よくある誤解
-15 用語集
-16 公式ドキュメント
+10 Direct Connectとオンプレミス接続
+11 方式比較
+12 移行ケースでの判断順序
+13 代表構成
+14 障害切り分け
+15 よくある誤解
+16 用語集
+17 公式ドキュメント
 ```
 
 ---
@@ -953,7 +954,315 @@ Shared VPCは、中央アカウントが所有するVPCのSubnetを、複数ア�
 
 ---
 
-## 10. 方式比較
+## 10. Direct Connectとオンプレミス接続
+
+### 10.1 Direct Connectは物理回線
+
+Direct Connectは、オンプレミスやデータセンターとAWSのDirect Connect拠点を、インターネットを通らない専用回線でつなぐ仕組みである。
+
+```text
+オンプレミス
+  ルータ
+    │ 光ファイバーなどの専用回線
+    ▼
+回線事業者のネットワーク
+    │
+    ▼
+AWS Direct Connect拠点
+    │
+    ▼
+Transit GatewayまたはVirtual Private Gateway
+    │
+    ▼
+VPC
+```
+
+自社で全部配線するわけではなく、回線事業者のネットワークを使うことが多い。それでも、VPNのようにインターネット上に暗号化トンネルを作る論理接続ではなく、物理回線とネットワーク機器の設定が前提になる。
+
+そのため、Direct Connectはアプリ側の設定だけで完結しない。回線契約、拠点までの配線、ルータ設定、冗長化、障害時の切り替えまで含む。会社に既存回線がある場合は、物理回線の部分は済んでいて、VIFやRoute Tableへ相乗りするだけのことも多い。
+
+### 10.2 オンプレミスからS3へ上げる例
+
+オンプレミスのサーバから、Privateな経路でS3へファイルを上げる構成は次の形になる。
+
+```text
+オンプレミス
+  サーバ: 192.168.10.20
+  ルータ: 192.168.10.1
+      │
+      │ Direct Connect専用回線
+      ▼
+AWS
+  Transit Gateway
+      │
+      ▼
+  VPC: 10.0.0.0/16
+    S3 Interface Endpoint: 10.0.1.50
+      │ PrivateLink
+      ▼
+    S3
+```
+
+Direct Connect自体は、オンプレミスとVPCの間にPrivate IPで通信できる道を作るだけである。S3への入口は、VPC内に置いたInterface Endpointが担当する。
+
+S3側はAWSがPrivateLinkの受け口を用意しているため、自分でNLBを作る必要はない。Interface Endpointは送信元側、つまり接続する側のVPCに置く入口である。
+
+Gateway Endpointはオンプレミスからは使えない。Gateway EndpointはVPC内のRoute Tableに効く仕組みで、オンプレミス側から到達できるPrivate IPの入口を持たない。オンプレミスからPrivate IPでS3へ到達したい場合は、Interface Endpointを使う。
+
+### 10.3 「Direct Connectに送る」とは何か
+
+アプリが「Direct Connectを使え」と指定するわけではない。宛先IPを見て、オンプレミス側ルータが出口を選ぶ。
+
+![Direct Connectに送る、の正体](assets/dx-packet-journey.svg)
+
+論理的には、次の順で宛先と出口が決まる。
+
+```text
+DNS
+  s3.ap-northeast-1.amazonaws.com
+    → 10.0.1.50
+
+オンプレミス側ルータの経路表
+  10.0.0.0/16     → Direct Connect用ポート
+  192.168.10.0/24 → 社内LAN
+  0.0.0.0/0       → インターネット
+```
+
+アプリが`10.0.1.50`へパケットを送ると、ルータは宛先が`10.0.0.0/16`に一致すると判断し、Direct Connect用ポートへ送る。
+
+物理的には、ルータがそのポートからフレームを出すことである。
+
+```text
+サーバ
+  │ LANケーブル
+  ▼
+社内スイッチ
+  │ LANケーブル
+  ▼
+ルータのLANポート
+  │ ルータ内部で振り分け
+  ▼
+ルータのDirect Connect用ポート
+  │ 光ファイバーなど
+  ▼
+回線事業者のネットワーク
+  │
+  ▼
+AWS Direct Connect拠点
+```
+
+VLAN IDは、そのフレームに付ける番号である。同じ物理回線の中で、どの論理接続の通信かを区別するために使う。
+
+覚え方は次でよい。
+
+```text
+DNSは住所を教える。
+ルータは出口ポートを選ぶ。
+Direct Connectは、そのポートの先の物理回線。
+```
+
+DNSとDirect Connectの役割は別である。
+
+```text
+DNS
+  名前をPrivate IPへ解決する
+
+Direct Connect
+  そのPrivate IPへ実際に届く道を作る
+```
+
+DNS設定がないと、S3の名前がインターネット側のアドレスへ解決され、Direct Connectを通らない。逆に、DNSでPrivate IPが分かっても、Direct ConnectやVPNの道がなければ届かない。
+
+### 10.4 レイヤーで見ると何が起きているか
+
+大ざっぱには、tedの言う通り次の形である。
+
+```text
+送信元IP
+  → オンプレミス側ルータ
+  → Direct Connect回線
+  → AWS側ルータ
+  → 宛先IP
+```
+
+ただし、回線を流れるのはIPパケットそのものではなく、IPパケットを包んだフレームを信号にしたものである。
+
+```text
+アプリのデータ
+  ↓ 包む
+TCPセグメント
+  ↓ 包む
+IPパケット
+  送信元: 192.168.10.20
+  宛先:   10.0.1.50
+  ↓ 包む
+Ethernetフレーム
+  次に渡す相手: オンプレミス側ルータ
+  ↓ 信号にする
+LANケーブル上の電気信号、または光信号
+```
+
+オンプレミス側ルータは、受け取ったフレームの包みを外してIPパケットの宛先を見る。
+
+```text
+Ethernetフレームを受け取る
+  ↓ 包みを外す
+IPパケットを見る
+  宛先 10.0.1.50
+  ↓ 経路表を見る
+10.0.0.0/16はDirect Connect用ポート
+  ↓ 新しく包む
+VLAN ID付きEthernetフレーム
+  ↓ 信号にする
+Direct Connect回線へ出す
+```
+
+AWS側でも同じことをする。
+
+```text
+Direct Connect回線から信号を受け取る
+  ↓
+Ethernetフレームとして読む
+  ↓ 包みを外す
+IPパケットを見る
+  宛先 10.0.1.50
+  ↓
+Transit GatewayやVPC内部の経路でInterface Endpointへ運ぶ
+```
+
+ここで変わらないものと、区間ごとに変わるものがある。
+
+```text
+変わらないもの
+  IPパケットの送信元IPと宛先IP
+  原則として 192.168.10.20 → 10.0.1.50 のまま
+
+区間ごとに変わるもの
+  Ethernetフレームの宛先
+  VLAN ID
+  電気信号か光信号かという物理表現
+```
+
+つまり、IPは「最終的にどこへ届けるか」、Ethernetフレームは「次に誰へ渡すか」、回線は「そのフレームを信号として運ぶもの」である。
+
+```text
+IP       最終宛先
+フレーム 次の相手
+回線     信号の運搬
+ルータ   IPを見て、次の出口を決める
+```
+
+低レイヤーがイメージしづらいのは、普段アプリから見えるIPやHTTPの下で、包み直しと信号化が何度も起きているからである。
+
+### 10.5 送信元が知っておくもの
+
+ネットワーク的には、送信元アプリが知るのは宛先の名前かPrivate IPだけである。
+
+```text
+s3.ap-northeast-1.amazonaws.com
+  → 10.0.1.50
+```
+
+その先がDirect Connectなのか、Transit Gatewayなのか、PrivateLinkなのかは、アプリは知らなくてよい。ルータとAWS側が運ぶ。
+
+ただし、S3へ上げるにはネットワーク以外も必要である。
+
+```text
+アプリが知るもの
+  宛先、バケット名、AWSの認証情報
+
+ネットワークが知るもの
+  Direct Connect、Route Table、PrivateLink
+
+認可が決めるもの
+  その認証情報でPutObjectしてよいか
+```
+
+到達できることと、S3へ書いてよいことは別問題である。
+
+### 10.6 使えるようになるまでの設定
+
+大きく3段階ある。
+
+```text
+1. 物理回線を用意する
+2. AWS側の接続口を作る
+3. 経路を交換する
+```
+
+具体的には次の流れになる。
+
+```text
+1. Direct Connect拠点と帯域を選んで、回線を申し込む
+2. 回線事業者がオンプレミスから拠点まで配線する
+3. AWS側でVIFを作る
+4. オンプレミス側ルータとAWSでBGPを設定する
+5. VPCやTransit GatewayのRoute Tableへ、オンプレミス向け経路を入れる
+6. DNS、Security Group、Endpoint Policyなどを設定する
+```
+
+BGPは、オンプレミスとAWSが「このCIDRはこっち」と経路を教え合う仕組みである。
+
+```text
+オンプレミス側ルータ
+  10.0.0.0/16へ行きたい通信はDirect Connectへ送る
+
+AWS側
+  192.168.10.0/24へ返したい通信はDirect Connectへ送る
+```
+
+設定では、主に次を合わせる。
+
+- VLAN ID
+- BGPのAS番号
+- 接続用IPアドレス
+- 交換するCIDR
+- 冗長回線がある場合の優先順位
+
+### 10.7 VIFの種類
+
+VIFはVirtual Interfaceの略で、専用線の中に作る論理的な接続口である。
+
+| VIF | つなぐ先 | 用途 |
+|---|---|---|
+| Private VIF | 特定VPC | Virtual Private Gateway経由でVPCへつなぐ |
+| Transit VIF | Transit Gateway | 複数VPCや拠点をTGWへ集約する |
+| Public VIF | AWSの公開サービス | S3などの公開endpointへ専用線経由でつなぐ |
+
+VPC内のInterface EndpointへPrivate IPで到達したい場合は、Private VIFかTransit VIFでVPCまでの道を作る。
+
+### 10.8 VPNとの違い
+
+```text
+VPN
+  インターネット上に暗号化トンネルを作る
+  比較的早く始めやすい
+  帯域や遅延はインターネット経路に影響される
+
+Direct Connect
+  インターネットを通らない専用回線を使う
+  開通や冗長化に物理作業と契約が要る
+  帯域と遅延を安定させやすい
+```
+
+Direct Connect自体は暗号化を保証しない。回線上で暗号化が必要なら、TLSやMACsec、VPNの併用などを別に検討する。
+
+### 10.9 判断で先に確認すること
+
+Direct Connectを使うかどうかは、アプリ単体より会社のネットワーク基盤で決まることが多い。
+
+- 既存のDirect Connect回線があるか
+- 既存Transit Gatewayへ相乗りできるか
+- オンプレミスとVPCのCIDRが重複していないか
+- 冗長回線やVPNバックアップが要るか
+- DNSでPrivate IPを返せるか
+- Interface EndpointのSecurity GroupとEndpoint Policyを誰が管理するか
+
+移行案件では、新しくDirect Connectを引く前に、既存のDirect ConnectやTransit Gatewayへ乗れるかを確認するのが先である。
+
+---
+
+## 11. 方式比較
 
 | 方式 | 何をつなぐか | 相手IPを知るか | CIDR重複 | 双方向新規接続 | 主な制御 |
 |---|---|---|---|---|---|
@@ -977,11 +1286,11 @@ Shared VPCは、中央アカウントが所有するVPCのSubnetを、複数ア�
 
 ---
 
-## 11. 移行ケースでの判断順序
+## 12. 移行ケースでの判断順序
 
 社内サーバ群をAWSへ移し、別VPC、場合によっては同じAWS Organizations内の別アカウントから呼ばれるケースでは、次の順で確認する。
 
-### 11.1 既存基盤があるか
+### 12.1 既存基盤があるか
 
 最初に確認すること:
 
@@ -993,7 +1302,7 @@ Shared VPCは、中央アカウントが所有するVPCのSubnetを、複数ア�
 
 既存基盤があるなら、それへ乗ることが前提になる場合が多い。技術的に可能でも、独自Peeringが標準違反になることがある。
 
-### 11.2 接続元はどれくらい増えるか
+### 12.2 接続元はどれくらい増えるか
 
 ```text
 1〜数VPCで固定
@@ -1006,7 +1315,7 @@ Shared VPCは、中央アカウントが所有するVPCのSubnetを、複数ア�
   PrivateLinkが候補
 ```
 
-### 11.3 公開範囲を絞れるか
+### 12.3 公開範囲を絞れるか
 
 ```text
 特定APIの443だけ
@@ -1016,7 +1325,7 @@ Shared VPCは、中央アカウントが所有するVPCのSubnetを、複数ア�
   Peering / TGWが素直
 ```
 
-### 11.4 CIDRは重複していないか
+### 12.4 CIDRは重複していないか
 
 ```text
 重複している
@@ -1027,7 +1336,7 @@ Shared VPCは、中央アカウントが所有するVPCのSubnetを、複数ア�
   ネットワーク接続も候補になる
 ```
 
-### 11.5 双方向接続が要るか
+### 12.5 双方向接続が要るか
 
 ```text
 接続元から移行先へ呼ぶだけ
@@ -1037,7 +1346,7 @@ Shared VPCは、中央アカウントが所有するVPCのSubnetを、複数ア�
   Peering / TGW、または逆向きPrivateLinkを検討する
 ```
 
-### 11.6 認証・認可をどこでやるか
+### 12.6 認証・認可をどこでやるか
 
 ネットワーク方式を決めても、次は別に決める。
 
@@ -1052,9 +1361,9 @@ SG、PrivateLink、TGWは到達性を制御する。workload identityや委譲�
 
 ---
 
-## 12. 代表構成
+## 13. 代表構成
 
-### 12.1 既存TGW + internal ALB
+### 13.1 既存TGW + internal ALB
 
 ```text
 接続元アカウント / VPC
@@ -1076,7 +1385,7 @@ SG、PrivateLink、TGWは到達性を制御する。workload identityや委譲�
 - 複数サービスや複数portが必要
 - 双方向通信が必要
 
-### 12.2 PrivateLink + NLB
+### 13.2 PrivateLink + NLB
 
 ```text
 接続元アカウント / VPC
@@ -1097,7 +1406,7 @@ SG、PrivateLink、TGWは到達性を制御する。workload identityや委譲�
 - 相手へrouteを渡したくない
 - 利用者が増える
 
-### 12.3 PrivateLink + NLB + ALB
+### 13.3 PrivateLink + NLB + ALB
 
 ```text
 Interface Endpoint
@@ -1111,9 +1420,9 @@ HTTP host/path routing、WAF、ALB認証連携などが必要な場合の構成�
 
 ---
 
-## 13. 障害切り分け
+## 14. 障害切り分け
 
-### 13.1 共通の順番
+### 14.1 共通の順番
 
 ```text
 1. DNS名が期待したPrivate IPへ解決されるか
@@ -1139,7 +1448,7 @@ HTTP host/path routing、WAF、ALB認証連携などが必要な場合の構成�
 | TLS error | 証明書SAN、SNI、信頼チェーン |
 | 401 / 403 | 認証・認可、WAF、auth policy |
 
-### 13.2 Peeringで届かない
+### 14.2 Peeringで届かない
 
 確認すること:
 
@@ -1150,7 +1459,7 @@ HTTP host/path routing、WAF、ALB認証連携などが必要な場合の構成�
 - DNSがPublic IPではなくPrivate IPを返しているか
 - transitive routingを前提にしていないか
 
-### 13.3 TGWで届かない
+### 14.3 TGWで届かない
 
 確認すること:
 
@@ -1163,7 +1472,7 @@ HTTP host/path routing、WAF、ALB認証連携などが必要な場合の構成�
 - CIDR重複でpropagationされていない可能性はないか
 - 中央基盤のsegmentationで意図的に止められていないか
 
-### 13.4 PrivateLinkで届かない
+### 14.4 PrivateLinkで届かない
 
 確認すること:
 
@@ -1181,13 +1490,13 @@ Interface Endpointはpingに応答しないことがある。疎通確認にはT
 
 ---
 
-## 14. よくある誤解
+## 15. よくある誤解
 
-### 14.1 PrivateLinkがないとinternetを通る
+### 15.1 PrivateLinkがないとinternetを通る
 
 違う。PeeringやTGWでもPrivate IPでAWS内部を通る。PrivateLinkとの違いは信頼境界の広さである。
 
-### 14.2 SGを開ければ届く
+### 15.2 SGを開ければ届く
 
 違う。routeがなければ届かない。
 
@@ -1196,33 +1505,41 @@ Route Table = 道
 Security Group = 許可
 ```
 
-### 14.3 Public Subnetに置かないと別VPCから届かない
+### 15.3 Public Subnetに置かないと別VPCから届かない
 
 違う。routeが通っていればPrivate Subnetのinternal ALBへ届く。
 
-### 14.4 Interface Endpointは相手VPCの入口
+### 15.4 Interface Endpointは相手VPCの入口
 
 違う。Interface Endpointは接続元VPCの中にある入口である。相手側の受け口はEndpoint ServiceとNLBである。
 
-### 14.5 接続元はNLBのIPを指定する
+### 15.5 接続元はNLBのIPを指定する
 
 違う。接続元は自VPC内のInterface Endpoint DNS名を指定する。NLBのIPは移行先VPC内部のもので、接続元からは見えない。
 
-### 14.6 Gateway Endpointで自前サービスを公開できる
+### 15.6 Gateway Endpointで自前サービスを公開できる
 
 できない。Gateway EndpointはS3とDynamoDB専用で、自前サービス公開には使えない。
 
-### 14.7 TGWへattachmentすれば全VPCへ通る
+### 15.7 TGWへattachmentすれば全VPCへ通る
 
 限らない。TGW Route Tableのassociation、propagation、segmentationで到達範囲が決まる。
 
-### 14.8 SGやPrivateLinkを通れば認証済み
+### 15.8 SGやPrivateLinkを通れば認証済み
 
 違う。到達性とidentityは別である。呼び出し元認証・認可は別に設計する。
 
+### 15.9 Direct Connectを通ればPrivate IPが解決できる
+
+違う。Direct ConnectはPrivate IPへ到達できる道を作る。名前をPrivate IPへ解決するのはDNSの仕事である。
+
+### 15.10 アプリがDirect Connectを指定する
+
+違う。アプリは宛先IPへ送るだけである。宛先CIDRを見て、オンプレミス側ルータがDirect Connect用ポートを選ぶ。
+
 ---
 
-## 15. 用語集
+## 16. 用語集
 
 | 用語 | 一言 |
 |---|---|
@@ -1246,13 +1563,17 @@ Security Group = 許可
 | Gateway Endpoint | S3/DynamoDB向けroute table方式endpoint |
 | VPC Lattice | サービス単位の接続・認可基盤 |
 | Shared VPC | 中央VPCのSubnetを複数アカウントで共有する方式 |
+| Direct Connect | オンプレミスとAWSをつなぐ専用回線接続 |
+| VIF | Direct Connect専用線の中の論理的な接続口 |
+| BGP | ルータ同士がCIDRへの経路を教え合う仕組み |
+| VLAN ID | 同じ物理回線の中で論理接続を区別する番号 |
 | RAM | AWSリソースを別アカウントへ共有する仕組み |
 | ENI | Elastic Network Interface。仮想NIC |
 | AZ | Availability Zone。リージョン内の分離された設備群 |
 
 ---
 
-## 16. 公式ドキュメント
+## 17. 公式ドキュメント
 
 - [How Amazon VPC works](https://docs.aws.amazon.com/vpc/latest/userguide/how-it-works.html)
 - [How VPC peering connections work](https://docs.aws.amazon.com/vpc/latest/peering/vpc-peering-basics.html)
@@ -1264,3 +1585,6 @@ Security Group = 許可
 - [Gateway endpoints](https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html)
 - [AWS PrivateLink connectivity options](https://docs.aws.amazon.com/whitepapers/latest/aws-vpc-connectivity-options/aws-privatelink.html)
 - [VPC Lattice service network access settings](https://docs.aws.amazon.com/vpc-lattice/latest/ug/service-network-access.html)
+- [AWS Direct Connect user guide](https://docs.aws.amazon.com/directconnect/latest/UserGuide/Welcome.html)
+- [AWS Direct Connect virtual interfaces](https://docs.aws.amazon.com/directconnect/latest/UserGuide/WorkingWithVirtualInterfaces.html)
+- [Access Amazon S3 from on-premises networks using AWS PrivateLink](https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html)
