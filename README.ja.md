@@ -6,6 +6,8 @@ AWSのネットワーク、コンピュート、データ、メッセージ、Id
 
 サイトの入口は `index.html`、共通レイアウトは `_layouts/`、CSSとJavaScriptは `assets/` に置く。詳細ノートは `docs/` のMarkdownで管理する。GitHub Pagesの公開先はインターネットから閲覧できる。
 
+現在は日本語版の方が詳しく、英語版は同じ章番号を持つ要約版である。どちらかを編集するときは、番号付き見出しを英日で揃える。
+
 ## 0. 概要
 
 > **Transit GatewayはVPC間の経路を集約し、PrivateLinkはサービス単位の接続を提供する。 Interface Endpointは利用側VPCに作成し、NLBは提供側サービスへの接続を受ける。 Direct ConnectはオンプレミスのルータとAWSを物理回線で接続する。**
