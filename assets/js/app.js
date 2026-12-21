@@ -52,10 +52,10 @@
     },
     "onprem-s3": {
       title: "Direct Connect + S3 Interface Endpoint",
-      summary: "Direct ConnectでオンプレミスとAWS側ネットワークを接続し、TGW経由でS3 Interface Endpointへ到達させる構成です。",
+      summary: "Direct ConnectでオンプレミスとAWS側ネットワークを接続し、既存構成に応じてDXGW、VGW、またはTGW経由でS3 Interface Endpointへ到達させる構成です。",
       note: "BGPの双方向prefix、ResolverによるEndpoint DNS解決、Endpoint policy / IAM / bucket policyを個別に確認します。冗長回線の切替も試験します。",
       href: notes.network,
-      nodes: ["アップロード処理", "オンプレミスルータ", "Direct Connect", "TGW", "S3 Interface Endpoint", "S3"],
+      nodes: ["アップロード処理", "オンプレミスルータ", "Direct Connect", "DXGW / TGW", "S3 Interface Endpoint", "S3"],
       borders: ["オンプレミス", "AWSネットワーク", "AWSサービス"],
       colors: ["#527da8", "#657482", "#ec7211", "#ec7211", "#087e8b", "#ec7211"],
     },
@@ -73,7 +73,7 @@
   const englishModels = {
     vpc: { title: "Transit Gateway", summary: "For connectivity to multiple services, a Transit Gateway can centralize routes. Compare peering for a small, one-to-one connection without an existing hub.", note: "Check forward and return VPC routes, TGW route-table associations and propagation, and overlapping CIDRs.", nodes: ["Source VPC", "Transit Gateway", "Service VPC"], borders: ["Source VPC", "Transit Gateway", "Service VPC"] },
     service: { title: "PrivateLink", summary: "Expose only a service entry point instead of routing the consumer to the provider VPC. The provider creates an endpoint service; the consumer creates an interface endpoint.", note: "PrivateLink works with overlapping CIDRs. Check the NLB, allowed principals, connection acceptance, endpoint DNS, and security groups on both sides.", nodes: ["Consumer VPC", "Interface Endpoint", "NLB", "API targets"], borders: ["Consumer VPC", "Provider VPC"] },
-    "onprem-s3": { title: "Direct Connect + S3 interface endpoint", summary: "Connect the on-premises network to AWS with Direct Connect and route through a Transit Gateway to an S3 interface endpoint.", note: "Check BGP prefixes in both directions, endpoint DNS through Resolver, endpoint/IAM/bucket policies, and redundant-link failover.", nodes: ["Upload worker", "On-prem router", "Direct Connect", "TGW", "S3 Interface Endpoint", "S3"], borders: ["On premises", "AWS network", "AWS service"] },
+    "onprem-s3": { title: "Direct Connect + S3 interface endpoint", summary: "Connect the on-premises network to AWS with Direct Connect and route through a DX gateway, virtual private gateway, or Transit Gateway, depending on the existing network, to an S3 interface endpoint.", note: "Check BGP prefixes in both directions, endpoint DNS through Resolver, endpoint/IAM/bucket policies, and redundant-link failover.", nodes: ["Upload worker", "On-prem router", "Direct Connect", "DXGW / TGW", "S3 Interface Endpoint", "S3"], borders: ["On premises", "AWS network", "AWS service"] },
     "aws-service": { title: "VPC endpoint", summary: "For VPC access to an AWS service, choose an interface or gateway endpoint based on service support and the required path.", note: "For interface endpoints, check ENIs, security groups, private DNS, and cost. For gateway endpoints, check supported services and route-table associations.", nodes: ["Application", "VPC endpoint", "AWS service"], borders: ["Application VPC", "AWS service"] },
   };
 
@@ -202,6 +202,9 @@
     const useCase = document.querySelector("#use-case").value;
     const overlap = document.querySelector("#cidr-overlap").value;
     const hasHub = document.querySelector("#hub-exists").value;
+    const networkInputsApply = useCase === "vpc";
+    document.querySelector("#cidr-overlap").disabled = !networkInputsApply;
+    document.querySelector("#hub-exists").disabled = !networkInputsApply;
     let model = cases[useCase];
 
     if (locale === "en") model = { ...model, ...englishModels[useCase] };
@@ -222,6 +225,14 @@
         note: "CIDRが重複していれば再設計またはPrivateLinkを検討します。重複せず既存TGWがあれば、中央の接続方針を優先して確認します。",
       };
       if (locale === "en") Object.assign(model, { title: "Check CIDR overlap before choosing", summary: "Ordinary IP routing through peering or Transit Gateway requires non-overlapping CIDRs. Review the address inventory and existing routes first.", note: "If ranges overlap, consider redesign or PrivateLink. If they do not and a TGW exists, start with its central connectivity policy." });
+    } else if (useCase === "vpc" && hasHub === "unknown") {
+      model = {
+        ...(locale === "ja" ? cases.vpc : englishModels.vpc),
+        title: "既存TGWを確認してから選択",
+        summary: "CIDRが重複していなくても、組織の既存TGWや接続方針がある場合は、それに乗るのが先です。中央基盤がない小規模な一対一接続ではPeeringも比較します。",
+        note: "ネットワーク担当、CIDR台帳、既存TGWの有無、route変更手順を確認します。",
+      };
+      if (locale === "en") Object.assign(model, { title: "Check for an existing TGW before choosing", summary: "Even with non-overlapping CIDRs, an existing organizational TGW and connectivity policy take precedence. Compare peering only for a small one-to-one connection without a central hub.", note: "Check the network owner, CIDR inventory, existing TGW, and route-change process." });
     } else if (useCase === "vpc" && hasHub === "no") {
       model = {
         ...(locale === "ja" ? cases.vpc : englishModels.vpc),
