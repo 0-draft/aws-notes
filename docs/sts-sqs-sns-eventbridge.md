@@ -117,6 +117,8 @@ Order service → topic → inventory
                       → analytics
 ```
 
+### 4.1 Pull or push?
+
 The defining idea is that publishers do not directly know subscribers. Whether subscribers pull or receive pushed deliveries depends on the implementation.
 
 | System | Delivery behavior |
