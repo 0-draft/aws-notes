@@ -4,6 +4,8 @@ AWS networking, compute, data, messaging, identity, and cost notes organized aro
 
 The repository and Pages site are public. Do not add credentials, customer data, internal addresses, or material that should not be public.
 
+The Japanese notes are currently more detailed; the English notes are a condensed version with the same numbered structure. Keep numbered headings aligned when editing either language.
+
 ## One-minute model
 
 > **Transit Gateway is a road; PrivateLink is a service entrance. An interface endpoint is on the consumer side; an NLB fronts the provider service. Direct Connect is the physical path between routers.**
