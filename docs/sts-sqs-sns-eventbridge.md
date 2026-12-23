@@ -69,7 +69,7 @@ From AWS:
     → external service
 ```
 
-Both directions may be described using the words “web identity token.” Check issuer, verifier, subject (`sub`), and audience (`aud`) rather than inferring the flow from the operation’s name. `GetWebIdentityToken` is a preview capability; verify current availability and limits before adopting it.
+Both directions may be described using the words “web identity token.” Check issuer, verifier, subject (`sub`), and audience (`aud`) rather than inferring the flow from the operation’s name. `GetWebIdentityToken` is generally available, but outbound identity federation must first be enabled for the account. Only the JWT-SVIDs it can issue for workload identities belong to a preview.
 
 In authentication and authorization terms, STS is the component for delegation and temporary credential issuance.
 
@@ -236,6 +236,7 @@ Temporary credentials from STS → SQS / SNS / EventBridge API
 ## 11. Official documentation
 
 - [STS AssumeRole](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)
+- [Outbound identity federation](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_outbound.html)
 - [SQS FIFO exactly-once processing](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-exactly-once-processing.html)
 - [Amazon SQS visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html)
 - [Amazon SNS message filtering](https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html)

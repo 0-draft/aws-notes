@@ -90,7 +90,7 @@ AWSから出る
     -> 外部サービス
 ```
 
-どちらもWeb Identity Tokenと呼ばれることがあるので、名前だけで判断せず、issuer、verifier、`sub`、`aud`を見る。
+どちらもWeb Identity Tokenと呼ばれることがあるので、名前だけで判断せず、issuer、verifier、`sub`、`aud`を見る。`GetWebIdentityToken`は一般提供済みだが、先にアカウントでoutbound identity federationを有効にする必要がある。プレビューなのは、workload identity向けに発行するJWT-SVIDだけである。
 
 ## 3. SQS
 
@@ -327,6 +327,7 @@ STSで得た一時credential -> SQS / SNS / EventBridge API
 ## 11. 公式ドキュメント
 
 - [STS AssumeRole](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)
+- [Outbound identity federation](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_outbound.html)
 - [SQS FIFOの重複排除とexactly-once処理](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues-exactly-once-processing.html)
 - [Amazon SQS visibility timeout](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-visibility-timeout.html)
 - [Amazon SNS message filtering](https://docs.aws.amazon.com/sns/latest/dg/sns-message-filtering.html)
