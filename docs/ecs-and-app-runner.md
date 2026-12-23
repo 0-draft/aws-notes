@@ -31,12 +31,12 @@ The ECS service is not the request entry point. It is the management unit that k
 
 ## Contents
 
-0. Overview
-1. What ECS does
-2. App Runner and ECS Express Mode
-3. Migration decisions
-4. Common misconceptions
-5. Official documentation
+- [0. Overview](#0-overview)
+- [1. What ECS does](#1-what-ecs-does)
+- [2. App Runner and ECS Express Mode](#2-app-runner-and-ecs-express-mode)
+- [3. Migration decisions](#3-migration-decisions)
+- [4. Common misconceptions](#4-common-misconceptions)
+- [5. Official documentation](#5-official-documentation)
 
 ## 1. What ECS does
 

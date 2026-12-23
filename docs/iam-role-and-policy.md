@@ -24,17 +24,17 @@ Permissions policy  What may the assumed role do?
 
 ## Contents
 
-0. Overview
-1. Role and policy fundamentals
-2. Trust policies and AssumeRole
-3. Identity and resource policies
-4. ECS task roles
-5. iam:PassRole
-6. Confused deputy protections
-7. Workload identity
-8. Review checklist
-9. Common misconceptions
-10. Official documentation
+- [0. Overview](#0-overview)
+- [1. Role and policy fundamentals](#1-role-and-policy-fundamentals)
+- [2. Trust policies and AssumeRole](#2-trust-policies-and-assumerole)
+- [3. Identity-based and resource-based policies](#3-identity-based-and-resource-based-policies)
+- [4. ECS task role and `ecs-tasks.amazonaws.com`](#4-ecs-task-role-and-ecs-tasksamazonawscom)
+- [5. `iam:PassRole`](#5-iampassrole)
+- [6. Confused deputy and source conditions](#6-confused-deputy-and-source-conditions)
+- [7. Workload identity is a separate concern](#7-workload-identity-is-a-separate-concern)
+- [8. Review checklist](#8-review-checklist)
+- [9. Common misconceptions](#9-common-misconceptions)
+- [10. Official documentation](#10-official-documentation)
 
 ## 1. Role and policy fundamentals
 

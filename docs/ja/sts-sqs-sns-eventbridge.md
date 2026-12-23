@@ -47,19 +47,18 @@ SNSとEventBridgeはどちらも複数へ配れて、どちらも条件で絞れ
 
 ### 章立て
 
-```text
-0  概要
-1  全体像
-2  STS
-3  SQS
-4  Pub/Sub
-5  SNS
-6  EventBridge
-7  SNSとEventBridgeの違い
-8  選び方
-9  よくある組み合わせ
-10 注意
-```
+- [0. 概要](#0-概要)
+- [1. 全体像](#1-全体像)
+- [2. STS](#2-sts)
+- [3. SQS](#3-sqs)
+- [4. Pub/Sub](#4-pubsub)
+- [5. SNS](#5-sns)
+- [6. EventBridge](#6-eventbridge)
+- [7. SNSとEventBridgeの違い](#7-snsとeventbridgeの違い)
+- [8. 選び方](#8-選び方)
+- [9. よくある組み合わせ](#9-よくある組み合わせ)
+- [10. 注意](#10-注意)
+- [11. 公式ドキュメント](#11-公式ドキュメント)
 
 ## 2. STS
 

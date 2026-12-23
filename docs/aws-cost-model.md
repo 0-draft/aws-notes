@@ -42,17 +42,17 @@ These multipliers usually matter more than a small difference in a single unit r
 
 ### Contents
 
-0. Summary and cost structure
-1. Reserved capacity and utilization
-2. Availability multiplies cost
-3. Data movement
-4. Managed services convert operating cost
-5. Discounts trade flexibility for price
-6. EC2, ECS, and EKS
-7. Network price references
-8. Compute price references
-9. Building a reviewable estimate
-10. Official references
+- [0. Summary](#0-summary)
+- [1. Reserved capacity and utilization](#1-reserved-capacity-and-utilization)
+- [2. Availability multiplies cost](#2-availability-multiplies-cost)
+- [3. Data movement](#3-data-movement)
+- [4. Managed services convert operating cost](#4-managed-services-convert-operating-cost)
+- [5. Discounts trade flexibility for price](#5-discounts-trade-flexibility-for-price)
+- [6. EC2, ECS, and EKS](#6-ec2-ecs-and-eks)
+- [7. Network price references](#7-network-price-references)
+- [8. Compute price references](#8-compute-price-references)
+- [9. Building an estimate](#9-building-an-estimate)
+- [10. Official references](#10-official-references)
 
 ## 1. Reserved capacity and utilization
 

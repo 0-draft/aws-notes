@@ -51,16 +51,16 @@ Token revocation illustrates the difference. A record such as `token ID → revo
 
 ## Contents
 
-0. Data-model overview
-1. Amazon RDS
-2. DynamoDB
-3. The design order is reversed
-4. Examples
-5. Cost behavior
-6. Operations
-7. Decision checklist
-8. Common misconceptions
-9. Official documentation
+- [0. Overview](#0-overview)
+- [1. Amazon RDS](#1-amazon-rds)
+- [2. DynamoDB](#2-dynamodb)
+- [3. The design order is reversed](#3-the-design-order-is-reversed)
+- [4. Examples](#4-examples)
+- [5. Cost behavior](#5-cost-behavior)
+- [6. Operations](#6-operations)
+- [7. Decision checklist](#7-decision-checklist)
+- [8. Common misconceptions](#8-common-misconceptions)
+- [9. Official documentation](#9-official-documentation)
 
 ## 1. Amazon RDS
 
