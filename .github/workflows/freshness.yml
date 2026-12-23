@@ -1,0 +1,53 @@
+name: freshness
+
+# Every fact here is pinned to a date, and AWS keeps moving. Once a week, list what
+# AWS changed since the last review and keep the list in one open issue. The review
+# is done by hand; it ends by moving reviewedThrough in scripts/freshness.json.
+on:
+  schedule:
+    - cron: "47 1 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: freshness
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the report
+        id: report
+        run: node scripts/check-freshness.mjs > report.md
+      - name: Show the report
+        run: cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DUE: ${{ steps.report.outputs.due }}
+        run: |
+          number=$(gh issue list --state open --label freshness --json number --jq '.[0].number // empty')
+          if [ -n "$number" ]; then
+            gh issue edit "$number" --body-file report.md
+          elif [ "$DUE" = true ]; then
+            gh label create freshness --color 0E8A16 --description "Facts to re-check against AWS" 2>/dev/null || true
+            gh issue create --title "Freshness review" --label freshness --body-file report.md
+          else
+            echo "Nothing to review."
+          fi
+      # After the issue is up to date, so the sources that did work still count.
+      - name: Fail if a source could not be checked
+        if: steps.report.outputs.failed == 'true'
+        run: |
+          echo "::error::Some AWS sources could not be checked. See the job summary."
+          exit 1
