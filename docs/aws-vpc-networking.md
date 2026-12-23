@@ -49,6 +49,8 @@ A VPC is a regional virtual network with IPv4 and/or IPv6 CIDR ranges. Plan rang
 
 VPC peering and ordinary Transit Gateway routing require non-overlapping address ranges for the relevant networks. If ranges overlap, route selection cannot reliably distinguish the same destination address in both networks. Renumbering may be the right long-term fix; PrivateLink can expose a service without routing the two VPC CIDR spaces together.
 
+Transit Gateway also offers 1:1 NAT on an attachment. It maps a CIDR to another CIDR of the same length, so overlapping networks can reach each other through translated addresses. It is stateless and IPv4 only. When both sides use the same CIDR, translate both. It cannot be used on a VPC attachment that has appliance mode enabled.
+
 Check all VPC, on-premises, VPN, and future allocation ranges, not only the two application VPCs.
 
 ### 1.3 Subnets
@@ -67,7 +69,7 @@ IPv6 has separate route targets and egress-only internet gateway behavior. Do no
 
 ### 1.6 Internet Gateway and NAT Gateway
 
-An Internet Gateway provides internet routing for a VPC when routes and addresses permit it. A NAT Gateway lets private-subnet resources initiate IPv4 connections to external destinations; it does not accept unsolicited inbound connections. Consider AZ placement and failure domains. A single NAT Gateway can create cross-AZ paths or a single-AZ dependency; one per AZ changes both resilience and fixed cost.
+An Internet Gateway provides internet routing for a VPC when routes and addresses permit it. A NAT Gateway lets private-subnet resources initiate IPv4 connections to external destinations; it does not accept unsolicited inbound connections. Consider AZ placement and failure domains. A single NAT Gateway can create cross-AZ paths or a single-AZ dependency; one per AZ changes both resilience and fixed cost. A regional NAT Gateway is a single gateway that expands across the AZs where the VPC has workloads and needs no public subnet. It is billed per AZ, expansion into a new AZ can take up to 60 minutes, and it does not support private NAT.
 
 NAT charges can include hourly use, data processing, and data transfer. A NAT route is broad egress, not a replacement for destination controls or application authorization.
 
@@ -82,6 +84,8 @@ A network ACL is a stateless subnet-level filter. It evaluates inbound and outbo
 ### 1.9 DNS
 
 Routing operates on addresses; DNS maps names to addresses. Check where a query is sent, which resolver answers, and whether the answer is a private endpoint address or a public address. Private hosted-zone associations, Route 53 Resolver rules, inbound/outbound endpoints, and endpoint private-DNS settings are distinct parts of the design.
+
+When a private hosted zone matches the queried domain but has no such record, the answer is NXDOMAIN by default; the public zone of the same name is not consulted. Public DNS fallback, an option of the Advanced tier that is off by default, returns the public answer instead.
 
 When a name resolves to a public address, opening a security group on a private interface will not make the client use that interface. Record the answer from the actual client network.
 
@@ -209,7 +213,7 @@ The source subnet sends a packet to the TGW. The TGW route table associated with
 
 ### 5.7 Constraints and cost
 
-Check CIDR overlap, attachment state, AZ coverage, TGW route propagation, association, VPC routes, security controls, and inspection appliances. Security-group referencing across TGW has prerequisites and does not replace these checks. Current charges can include attachment hours and data processing. Central routing simplifies connection count but makes route-table design and change ownership important.
+Check CIDR overlap (ordinary routing cannot join overlapping ranges without 1:1 NAT), attachment state, AZ coverage, TGW route propagation, association, VPC routes, security controls, and inspection appliances. Security-group referencing across TGW has prerequisites and does not replace these checks. Current charges can include attachment hours and data processing. Central routing simplifies connection count but makes route-table design and change ownership important.
 
 ## 6. PrivateLink
 
@@ -438,7 +442,7 @@ In a migration, check whether an existing DX/TGW path can be reused before order
 | Pattern | Connects | Know peer IPs? | Overlapping CIDRs? | Initiate in both directions? | Main controls |
 | --- | --- | --- | --- | --- | --- |
 | VPC peering | Two VPCs | Yes | No | Yes | Route tables and security groups |
-| Transit Gateway | Many VPCs and sites | Yes | Generally no for ordinary routing | Yes | TGW route tables and security groups |
+| Transit Gateway | Many VPCs and sites | Yes | No for ordinary routing; possible with 1:1 NAT | Yes | TGW route tables and security groups |
 | PrivateLink | A specific service | Consumer uses endpoint DNS | Yes | Normally one direction | Allowed principals and endpoint SG |
 | VPC Lattice | Services/resources | Usually abstracted by service name | More manageable in service model | Depends on design | Auth policies and security groups |
 | Shared VPC | Subnets in one VPC | Yes | Same VPC address space | Yes | Security groups and centrally owned routes |
@@ -475,7 +479,7 @@ For one API on port 443, PrivateLink can expose a smaller boundary. For several 
 
 ### 12.4 Do CIDRs overlap?
 
-Overlapping CIDRs make ordinary peering/TGW IP routing difficult or impossible. Consider address redesign or PrivateLink for a specific service. Non-overlapping ranges make routed connectivity a candidate, not an automatic choice.
+Overlapping CIDRs make ordinary peering/TGW IP routing difficult or impossible. Consider address redesign, PrivateLink for a specific service, or Transit Gateway 1:1 NAT when the networks need general IP reachability. Non-overlapping ranges make routed connectivity a candidate, not an automatic choice.
 
 ### 12.5 Is new inbound traffic required in both directions?
 
@@ -545,7 +549,7 @@ Creating the attachment is not enough. Review the source VPC subnet route, attac
 
 | Symptom | First check | Then check |
 | --- | --- | --- |
-| DNS fails or returns a public IP | Resolver used and returned A/AAAA records | Private hosted-zone association, Resolver rule, private DNS setting |
+| DNS fails or returns a public IP | Resolver used and returned A/AAAA records | Private hosted-zone association, missing record in the private zone, public DNS fallback, Resolver rule, private DNS setting |
 | TCP times out | Destination IP/port and source/destination routes | SG/NACL, TGW/peering path, endpoint state |
 | Connection is refused immediately | Whether the destination is reached and listening | LB listener, target port, application bind address |
 | Load balancer returns 5xx | LB access log and target-health reason | Target SG, health-check path/port, application response |
@@ -678,6 +682,9 @@ No. The application sends to a destination IP. The on-premises router selects a 
 - [Transit gateways](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-transit-gateways.html)
 - [Amazon VPC attachments in AWS Transit Gateway](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html)
 - [How AWS Transit Gateway works](https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html#TGW_Scenarios)
+- [Transit Gateway NAT](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat.html)
+- [Regional NAT gateways](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html)
+- [Private hosted zone public DNS fallback](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-public-dns-fallback.html)
 - [Reachability Analyzer](https://docs.aws.amazon.com/vpc/latest/userguide/reachability-analyzer.html)
 - [Create a service powered by AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html)
 - [Interface VPC endpoints](https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html)
