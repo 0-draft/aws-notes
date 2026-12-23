@@ -1164,7 +1164,52 @@ IP       最終宛先
 
 低レイヤーがイメージしづらいのは、普段アプリから見えるIPやHTTPの下で、包み直しと信号化が何度も起きているからである。
 
-### 10.5 送信元が知っておくもの
+### 10.5 パケットを追う: 3つの宛先
+
+この経路では、「宛先」が3つの意味で使われる。宛先IPは最終的な相手、宛先MACアドレスは今の区間で次に渡すルータ、回線やVLANはどの論理接続かを表す。以下のアドレスはすべて例である。
+
+```text
+VM                          192.168.10.20/24
+デフォルトゲートウェイ      192.168.10.1
+Interface Endpoint          10.0.1.50:443
+オンプレミス側のDX peer     169.254.10.1/30
+AWS側のDX peer              169.254.10.2/30
+```
+
+<figure tabindex="0"><img src="{{ '/docs/assets/ja/dx-three-destinations.svg' | relative_url }}" alt="VM、オンプレミス側ルータ、回線事業者、AWS側ルータがそれぞれ見る宛先と、区間ごとに変わるもの"><figcaption>宛先IPとTCPポートは変わらず、フレームの宛先と出口のポートは区間ごとに変わる。</figcaption></figure>
+
+| 機器 | 見るもの | 渡す先 |
+|---|---|---|
+| VM | 宛先IP `10.0.1.50`。自分のsubnetの外 | デフォルトゲートウェイのMACアドレス |
+| オンプレミス側ルータ | 宛先IP。経路表と照合する | AWS側ルータのMACアドレス。VLAN IDを付け、Direct Connect用ポートから出す |
+| 回線事業者 | 受信ポートと、回線またはVLANの識別子 | Direct Connect拠点側の契約済みポート |
+| AWS側ルータ | フレームを外した後の宛先IP | VGWまたはTGWを経てVPCへ |
+
+**VM。** VMは`10.0.1.50`を自分のsubnet `192.168.10.0/24`と比べる。範囲の外なので、デフォルトゲートウェイのMACアドレスを宛先にしたフレームへパケットを入れて送る。パケットの宛先IPは`10.0.1.50`のままである。
+
+デフォルトゲートウェイは役割の名前で、ルータとは別の機器でも、別の種類の宛先でもない。より具体的な経路がないときに、hostが次に渡す相手を指す。この役割は通常ルータが担う。同じ拠点のVMは、DHCPなどで同じゲートウェイとDNSサーバの設定を受け取るのが普通で、VMごとにDirect Connect用の経路を設定する必要はない。経路はルータが持つ。DNSも同様で、拠点のresolverからRoute 53 Resolverのinbound endpointへ該当する問い合わせを転送するか、endpoint固有のDNS名を使う。
+
+**オンプレミス側ルータ。** ルータはLANのフレームを外して宛先IPを見る。`10.0.1.50`は`10.0.0.0/16`に一致する。これはBGPで学んだ経路で、next hopはAWS側peerの`169.254.10.2`である。ルータはARPでnext hopのMACアドレスを調べ、同じIPパケットを、VIFのVLAN IDを付けた新しいフレームに入れて送る。経路はIPで選ぶが、Ethernetの区間で届けられるのはフレームなので、ルータを越えるたびに包み直しが要る。
+
+経路表に出てくるDirect Connect用ポートは、ルータにある物理的な差し込み口である。`443`はTCPヘッダに入る番号で、Endpoint側のサービスを示す。ルータが物理ポートを選ぶのに`443`は要らない。
+
+**回線事業者。** L2の回線では、事業者は`10.0.1.50`を見て経路を選ばない。フレームが入ってきたポートと、回線またはVLANの識別子に従い、Direct Connect拠点側の契約済みポートまで運ぶ。内部の実装は事業者によって異なり、外側にVLANタグを足す場合もある。MPLS VPNのように事業者がL3で運用するサービスでは、事業者のルータがnext hopになり、宛先IPも見る。その場合も、顧客ごとに分かれた経路表を使う。
+
+**AWS側ルータ。** フレームの宛先は、Direct Connect拠点にあるAWS側ルータである。AWS側ルータはフレームを外し、`10.0.1.50`を見る。Private VIFは、直接またはDirect Connect gatewayを介して接続したVGWからVPCへつながる。Transit VIFは、Direct Connect gatewayに関連付けたTGWへつながる。Direct Connect gatewayは経路を配る役で、データの通り道にあるhopではない。
+
+#### Private IPのままDirect Connectを通れる理由
+
+RFC 1918の`10.0.0.0/8`、`172.16.0.0/12`、`192.168.0.0/16`は、ルータが転送できないアドレスではない。インターネットで使えないのは、多くのネットワークが同じ範囲を使い回しており、その経路がインターネットでは交換されないからである。Direct Connectでは、両端が専用のBGPセッションでこれらのCIDRの経路を交換し、回線はインターネットのルーティングを通らない。そのためPrivate IPのまま届く。
+
+`10.0.0.0/16`の経路が消えると、この例のルータは`0.0.0.0/0`に従ってインターネット側へ送り、パケットはVPCに届かない。変わったのは宛先IPではなく経路である。
+
+#### 169.254のアドレスは何か
+
+`169.254.0.0/16`は、RFC 3927で定められたIPv4のリンクローカルアドレスである。RFC 1918のPrivate IPとは別の範囲で、1つのリンクの中だけで有効であり、ルータはこの範囲を送信元や宛先に持つパケットを転送してはならない。この例の`169.254.10.1`と`169.254.10.2`は、BGPのためにVIFの両端を示すだけである。VMやVPCのアドレスではなく、VMが送るパケットにも現れない。
+
+Private VIFとTransit VIFのIPv4 peerアドレスは、この範囲からAWSに割り当てさせることも、RFC 1918などから自分で指定することもできる。ルータのpeerアドレスを通信の送信元や宛先にも使うなら、自分で指定する。
+
+### 10.6 送信元が知っておくもの
 
 ネットワーク的には、送信元アプリが知るのは宛先の名前かPrivate IPだけである。
 
@@ -1190,7 +1235,7 @@ s3.ap-northeast-1.amazonaws.com
 
 到達できることと、S3へ書いてよいことは別問題である。
 
-### 10.6 使えるようになるまでの設定
+### 10.7 使えるようになるまでの設定
 
 大きく3段階ある。
 
@@ -1229,7 +1274,7 @@ AWS側
 - 交換するCIDR
 - 冗長回線がある場合の優先順位
 
-### 10.7 VIFの種類
+### 10.8 VIFの種類
 
 VIFはVirtual Interfaceの略で、専用線の中に作る論理的な接続口である。
 
@@ -1241,7 +1286,7 @@ VIFはVirtual Interfaceの略で、専用線の中に作る論理的な接続口
 
 VPC内のInterface EndpointへPrivate IPで接続するには、Private VIFまたはTransit VIFからVPCまでの経路を設定する。
 
-### 10.8 VPNとの違い
+### 10.9 VPNとの違い
 
 ```text
 VPN
@@ -1257,7 +1302,7 @@ Direct Connect
 
 Direct Connect自体は暗号化を保証しない。回線上で暗号化が必要なら、TLSやMACsec、VPNの併用などを別に検討する。
 
-### 10.9 判断で先に確認すること
+### 10.10 判断で先に確認すること
 
 Direct Connectを使うかどうかは、アプリ単体より会社のネットワーク基盤で決まることが多い。
 
@@ -1647,6 +1692,8 @@ Security Group = 許可
 | VIF | Direct Connect専用線の中の論理的な接続口 |
 | BGP | ルータ同士がCIDRへの経路を教え合う仕組み |
 | VLAN ID | 同じ物理回線の中で論理接続を区別する番号 |
+| デフォルトゲートウェイ | より具体的な経路がないときにhostが次に渡す相手 |
+| リンクローカルアドレス | 1つのリンク内だけで有効なアドレス。IPv4では`169.254.0.0/16` |
 | RAM | AWSリソースを別アカウントへ共有する仕組み |
 | ENI | Elastic Network Interface。仮想NIC |
 | AZ | Availability Zone。リージョン内の分離された設備群 |
@@ -1674,3 +1721,11 @@ Security Group = 許可
 - [AWS Direct Connect Resiliency Toolkit](https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_toolkit.html)
 - [Direct Connect failover test](https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_failover.html)
 - [Access Amazon S3 from on-premises networks using AWS PrivateLink](https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html)
+- [Add a BGP peer to a Direct Connect virtual interface](https://docs.aws.amazon.com/directconnect/latest/UserGuide/add-peer-to-vif.html)
+- [Direct Connect gateways](https://docs.aws.amazon.com/directconnect/latest/UserGuide/direct-connect-gateways-intro.html)
+- [Troubleshoot Direct Connect layer 2 (data link) issues](https://docs.aws.amazon.com/directconnect/latest/UserGuide/ts-layer-2.html)
+- [AWS Direct Connect Layer 1 Explained](https://aws.amazon.com/blogs/networking-and-content-delivery/aws-direct-connect-layer-1-explained-from-data-centers-to-cloud-connectivity/)
+- [RFC 1122: Requirements for Internet Hosts](https://www.rfc-editor.org/rfc/rfc1122)
+- [RFC 1812: Requirements for IP Version 4 Routers](https://www.rfc-editor.org/rfc/rfc1812)
+- [RFC 1918: Address Allocation for Private Internets](https://www.rfc-editor.org/rfc/rfc1918)
+- [RFC 3927: Dynamic Configuration of IPv4 Link-Local Addresses](https://www.rfc-editor.org/rfc/rfc3927)

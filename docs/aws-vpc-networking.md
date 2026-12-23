@@ -377,7 +377,52 @@ Circuit         Carries the link signal
 Router          Reads the IP destination and chooses the next exit
 ```
 
-### 10.5 What the application needs to know
+### 10.5 Packet walkthrough: three destinations
+
+The word “destination” means three different things on this path. The final destination IP names the endpoint, the destination MAC address names the next router on the current segment, and the circuit or VLAN names the logical link. All addresses below are examples.
+
+```text
+VM                   192.168.10.20/24
+Default gateway      192.168.10.1
+Interface endpoint   10.0.1.50:443
+On-premises DX peer  169.254.10.1/30
+AWS DX peer          169.254.10.2/30
+```
+
+<figure tabindex="0"><img src="{{ '/docs/assets/dx-three-destinations.svg' | relative_url }}" alt="What the VM, on-premises router, carrier, and AWS router each look at, and what changes per segment"><figcaption>The destination IP and TCP port stay constant; the frame destination and egress port change per segment.</figcaption></figure>
+
+| Actor | Looks at | Sends to |
+| --- | --- | --- |
+| VM | Destination IP `10.0.1.50`, outside its own subnet | MAC address of the default gateway |
+| On-premises router | Destination IP, matched against its route table | MAC address of the AWS router, with the VLAN ID, out of the Direct Connect port |
+| Carrier | Incoming port and circuit or VLAN identifier | The provisioned port at the Direct Connect location |
+| AWS router | Destination IP, after removing the frame | VGW or TGW path toward the VPC |
+
+**VM.** The VM compares `10.0.1.50` with its own subnet, `192.168.10.0/24`. The address is outside it, so the VM puts the packet in a frame addressed to the MAC address of the default gateway. The destination IP in the packet is still `10.0.1.50`.
+
+A default gateway is a role, not another kind of device or destination: it is the next hop a host uses when it has no more specific route. A router usually fills that role. VMs on a site normally receive the same gateway and DNS server settings, often through DHCP, so they do not each need a Direct Connect route. The routes live on the router. DNS is also handled once, by having the site resolver forward the relevant queries to a Route 53 Resolver inbound endpoint, or by using the endpoint-specific DNS name.
+
+**On-premises router.** The router removes the LAN frame and reads the destination IP. `10.0.1.50` matches `10.0.0.0/16`, learned over BGP with the AWS peer `169.254.10.2` as the next hop. The router uses ARP to find the MAC address for that next hop, then sends the same IP packet in a new frame with the VLAN ID of the VIF. Routers choose the path by IP, but an Ethernet link delivers frames, so each routed hop needs a new frame.
+
+The Direct Connect port in that route is a physical socket on the router. Port `443` is a number in the TCP header that identifies the service on the endpoint. The router does not need port `443` to choose the physical port.
+
+**Carrier.** With a Layer 2 circuit, the carrier does not route by `10.0.1.50`. It carries the frame from the port where it arrived to the provisioned port at the Direct Connect location, using the circuit or VLAN identifier. The implementation varies, and some carriers add an outer VLAN tag. With a carrier-managed Layer 3 service such as an MPLS VPN, the carrier's router becomes the next hop and does read the destination IP, but in a routing table kept separate for each customer.
+
+**AWS router.** The frame is addressed to the AWS router at the Direct Connect location, which removes it and reads `10.0.1.50`. A private VIF leads to the VPC through a VGW, attached directly or through a Direct Connect gateway. A transit VIF leads through a Direct Connect gateway association to a TGW. The Direct Connect gateway distributes routes and is not a hop in the data path.
+
+#### Why a private IP can cross Direct Connect
+
+Nothing in the RFC 1918 ranges `10.0.0.0/8`, `172.16.0.0/12`, and `192.168.0.0/16` stops a router from forwarding them. They do not work across the internet because many networks reuse them, so their routes are not exchanged there. Direct Connect works because both ends exchange routes for these prefixes over their own BGP session, and the circuit does not pass through internet routing.
+
+If the `10.0.0.0/16` route disappears, the example router falls back to `0.0.0.0/0` and sends the packet toward the internet, where it cannot reach the VPC. The destination IP did not change; the route did.
+
+#### What the 169.254 addresses are
+
+`169.254.0.0/16` is the IPv4 link-local range from RFC 3927. It is not RFC 1918 private address space: a link-local address is valid only on one link, and routers must not forward packets to or from it. Here `169.254.10.1` and `169.254.10.2` only identify the two ends of the VIF for BGP. They are not VM or VPC addresses, and they do not appear in the VM's packet.
+
+AWS can assign the IPv4 peer addresses of a private or transit VIF from this range, or you can specify your own, for example from RFC 1918. Specify your own if the router's peer address must also be a source or destination for traffic.
+
+### 10.6 What the application needs to know
 
 The application needs the destination hostname or private address, bucket name, and AWS credentials. It does not need to know whether the route behind the address uses Direct Connect, a Transit Gateway, or PrivateLink.
 
@@ -389,7 +434,7 @@ Authorization   Whether the identity may call PutObject
 
 Being able to reach S3 does not grant permission to write to it.
 
-### 10.6 Provisioning sequence
+### 10.7 Provisioning sequence
 
 Direct Connect setup has three broad stages: provision the physical connection, create the AWS logical connection, and exchange routes.
 
@@ -403,7 +448,7 @@ Direct Connect setup has three broad stages: provision the physical connection, 
 
 BGP exchanges reachable prefixes. Align the VLAN ID, autonomous system numbers, peer IP addresses, advertised prefixes, and route preference. For the example, on premises advertises `192.168.10.0/24` and learns the AWS prefix; AWS advertises the required VPC prefix and learns the on-premises return prefix.
 
-### 10.7 VIF types
+### 10.8 VIF types
 
 A virtual interface is a logical connection carried by the dedicated circuit.
 
@@ -415,7 +460,7 @@ A virtual interface is a logical connection carried by the dedicated circuit.
 
 For private IP access to an interface endpoint in a VPC, use a private or transit VIF route path to that VPC.
 
-### 10.8 Direct Connect and VPN
+### 10.9 Direct Connect and VPN
 
 | Site-to-Site VPN | Direct Connect |
 | --- | --- |
@@ -426,7 +471,7 @@ For private IP access to an interface endpoint in a VPC, use a private or transi
 
 Use TLS or an appropriate encryption design when confidentiality is required. VPN can also be a backup path; design routing and failover deliberately.
 
-### 10.9 Questions to answer first
+### 10.10 Questions to answer first
 
 - Is there an existing corporate Direct Connect circuit?
 - Can the workload use the established Transit Gateway and route policy?
@@ -671,6 +716,8 @@ No. The application sends to a destination IP. The on-premises router selects a 
 | VIF | Logical virtual interface carried by a Direct Connect circuit |
 | BGP | Protocol for exchanging reachable network prefixes |
 | VLAN ID | Identifier for a logical connection on a shared physical link |
+| Default gateway | Next hop a host uses when no more specific route matches |
+| Link-local address | Address valid only on one link; `169.254.0.0/16` in IPv4 |
 | RAM | AWS Resource Access Manager, used to share resources across accounts |
 | ENI | Elastic Network Interface, a virtual network interface |
 | AZ | Availability Zone, an isolated location within a Region |
@@ -697,3 +744,11 @@ No. The application sends to a destination IP. The on-premises router selects a 
 - [AWS Direct Connect Resiliency Toolkit](https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_toolkit.html)
 - [Direct Connect failover test](https://docs.aws.amazon.com/directconnect/latest/UserGuide/resiliency_failover.html)
 - [Access Amazon S3 from on-premises networks using AWS PrivateLink](https://docs.aws.amazon.com/AmazonS3/latest/userguide/privatelink-interface-endpoints.html)
+- [Add a BGP peer to a Direct Connect virtual interface](https://docs.aws.amazon.com/directconnect/latest/UserGuide/add-peer-to-vif.html)
+- [Direct Connect gateways](https://docs.aws.amazon.com/directconnect/latest/UserGuide/direct-connect-gateways-intro.html)
+- [Troubleshoot Direct Connect layer 2 (data link) issues](https://docs.aws.amazon.com/directconnect/latest/UserGuide/ts-layer-2.html)
+- [AWS Direct Connect Layer 1 Explained](https://aws.amazon.com/blogs/networking-and-content-delivery/aws-direct-connect-layer-1-explained-from-data-centers-to-cloud-connectivity/)
+- [RFC 1122: Requirements for Internet Hosts](https://www.rfc-editor.org/rfc/rfc1122)
+- [RFC 1812: Requirements for IP Version 4 Routers](https://www.rfc-editor.org/rfc/rfc1812)
+- [RFC 1918: Address Allocation for Private Internets](https://www.rfc-editor.org/rfc/rfc1918)
+- [RFC 3927: Dynamic Configuration of IPv4 Link-Local Addresses](https://www.rfc-editor.org/rfc/rfc3927)
