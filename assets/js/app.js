@@ -88,6 +88,13 @@
         link: ["Read about CIDR overlap", "12-cidr-overlap"],
         regions: [[null, [["Source VPC", "vpc"]]], [null, [["Transit Gateway", "tgw"]]], [null, [["Service VPC", "vpc"]]]],
       },
+      "hub-unknown": {
+        title: "Check for an existing Transit Gateway first",
+        summary: "Even with non-overlapping CIDRs, an existing organizational TGW and connectivity policy take precedence. Compare peering only for a small one-to-one connection without a central hub.",
+        note: "Check the network owner, CIDR inventory, existing TGW, and route-change process.",
+        link: ["Read about Transit Gateway", "5-transit-gateway"],
+        regions: [[null, [["Source VPC", "vpc"]]], [null, [["Transit Gateway", "tgw"]]], [null, [["Service VPC", "vpc"]]]],
+      },
       overlap: {
         title: "Resolve the CIDR overlap, or use PrivateLink",
         summary: "VPCs with overlapping CIDRs cannot use ordinary IP routing between them. For several services, consider CIDR redesign; for one service, consider PrivateLink.",
@@ -103,10 +110,10 @@
       },
       "onprem-s3": {
         title: "Start with Direct Connect and an S3 interface endpoint",
-        summary: "Connect the on-premises network to AWS with Direct Connect and route through a Transit Gateway to an S3 interface endpoint.",
+        summary: "Connect the on-premises network to AWS with Direct Connect and route through a DX gateway, virtual private gateway, or Transit Gateway, depending on the existing network, to an S3 interface endpoint.",
         note: "Check BGP prefixes in both directions, endpoint DNS through Resolver, endpoint/IAM/bucket policies, and redundant-link failover. Check the VPC’s CIDR range for overlap as well.",
         link: ["Read the on-premises to S3 example", "102-example-upload-to-s3-from-on-premises"],
-        regions: [["On premises", [["Upload worker", "app"], ["On-prem router", "router"]]], ["AWS network", [["Direct Connect", "dx"], ["TGW", "tgw"], ["S3 interface endpoint", "link"]]], ["AWS service", [["S3", "s3"]]]],
+        regions: [["On premises", [["Upload worker", "app"], ["On-prem router", "router"]]], ["AWS network", [["Direct Connect", "dx"], ["DXGW / VGW / TGW", "tgw"], ["S3 interface endpoint", "link"]]], ["AWS service", [["S3", "s3"]]]],
       },
       "aws-service": {
         title: "Start with a VPC endpoint",
@@ -139,6 +146,13 @@
         link: ["CIDRの重複について読む", "12-cidrの重複"],
         regions: [[null, [["接続元VPC", "vpc"]]], [null, [["Transit Gateway", "tgw"]]], [null, [["サービスVPC", "vpc"]]]],
       },
+      "hub-unknown": {
+        title: "選ぶ前に、既存のTGWを確認",
+        summary: "CIDRが重複していなくても、組織に既存のTGWや接続方針があれば、それに合わせるのが先です。中央の基盤がない小規模な一対一接続なら、Peeringとも比較します。",
+        note: "ネットワークの担当者、CIDRの台帳、既存TGWの有無、ルート変更の手順を確認します。",
+        link: ["Transit Gatewayの説明を読む", "5-transit-gateway"],
+        regions: [[null, [["接続元VPC", "vpc"]]], [null, [["Transit Gateway", "tgw"]]], [null, [["サービスVPC", "vpc"]]]],
+      },
       overlap: {
         title: "CIDRの重複を解消するか、PrivateLink",
         summary: "CIDRが重複したVPC同士は、通常のIPルーティングでは接続できません。複数のサービスへ接続するならCIDRの再設計を、単一のサービスならPrivateLinkを検討します。",
@@ -154,10 +168,10 @@
       },
       "onprem-s3": {
         title: "まずはDirect ConnectとS3のInterface Endpoint",
-        summary: "オンプレミスとAWSのネットワークをDirect Connectで接続し、TGW経由でS3のInterface Endpointへ届ける構成です。",
+        summary: "オンプレミスとAWSのネットワークをDirect Connectで接続し、S3のInterface Endpointへ届ける構成です。途中の経路は、今のネットワークに合わせてDXGW、VGW、TGWから選びます。",
         note: "BGPで双方向に広報するプレフィックス、Resolverによるエンドポイントの名前解決、エンドポイントポリシー・IAM・バケットポリシー、冗長回線への切り替えを確認します。VPC側のCIDRが重複していないかも確認します。",
         link: ["オンプレミスからS3への例を読む", "102-オンプレミスからs3へ上げる例"],
-        regions: [["オンプレミス", [["アップロード処理", "app"], ["ルーター", "router"]]], ["AWSネットワーク", [["Direct Connect", "dx"], ["TGW", "tgw"], ["S3 Interface Endpoint", "link"]]], ["AWSサービス", [["S3", "s3"]]]],
+        regions: [["オンプレミス", [["アップロード処理", "app"], ["ルーター", "router"]]], ["AWSネットワーク", [["Direct Connect", "dx"], ["DXGW / VGW / TGW", "tgw"], ["S3 Interface Endpoint", "link"]]], ["AWSサービス", [["S3", "s3"]]]],
       },
       "aws-service": {
         title: "まずはVPC Endpoint",
@@ -244,6 +258,7 @@
       if (overlap === "yes") key = "overlap";
       else if (overlap === "unknown") key = "unknown";
       else if (hub === "no") key = "peering";
+      else if (hub === "unknown") key = "hub-unknown";
     }
     const model = text[key];
     $("#result-title").textContent = model.title;
