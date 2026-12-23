@@ -20,18 +20,18 @@ SNS is centered on distributing a publication and can filter subscriptions. Even
 
 ## Contents
 
-0. Quick distinction
-1. Service roles
-2. STS
-3. SQS
-4. Publish/subscribe
-5. SNS
-6. EventBridge
-7. SNS and EventBridge compared
-8. Selection guide
-9. Common combinations
-10. Operational notes
-11. Official documentation
+- [0. Quick distinction](#0-quick-distinction)
+- [1. Service roles](#1-service-roles)
+- [2. STS](#2-sts)
+- [3. SQS](#3-sqs)
+- [4. Publish/subscribe](#4-publishsubscribe)
+- [5. SNS](#5-sns)
+- [6. EventBridge](#6-eventbridge)
+- [7. SNS and EventBridge compared](#7-sns-and-eventbridge-compared)
+- [8. Selection guide](#8-selection-guide)
+- [9. Common combinations](#9-common-combinations)
+- [10. Operational notes](#10-operational-notes)
+- [11. Official documentation](#11-official-documentation)
 
 ## 1. Service roles
 

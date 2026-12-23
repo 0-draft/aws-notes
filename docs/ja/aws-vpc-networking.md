@@ -50,40 +50,31 @@ Direct Connect               オンプレミスとAWSのルータ間を物理回
 ALB / NLB                    固定の入口をどこに置くか
 Route Table                  次ホップの選択
 Security Group               誰を通すか
-IAM / mTLS / アプリ認証       呼び出し元が誰か
+IAM / mTLS / アプリ認証      呼び出し元が誰か
 ```
 
 ### 章立て
 
-```text
-0  全体像と一行
-1  VPCの基本部品
-2  ALBとNLB
-3  ネットワーク同士をつなぐ意味
-4  VPC Peering
-5  Transit Gateway
-6  PrivateLink
-7  Interface EndpointとGateway Endpoint
-8  VPC Lattice
-9  Shared VPC
-10 Direct Connectとオンプレミス接続
-11 方式比較
-12 移行ケースでの判断順序
-13 代表構成
-14 障害切り分け
-15 よくある誤解
-16 用語集
-17 公式ドキュメント
-```
+- [0. 概要](#0-概要)
+- [1. VPCの基本部品](#1-vpcの基本部品)
+- [2. ALBとNLB](#2-albとnlb)
+- [3. ネットワーク接続で実現できること](#3-ネットワーク接続で実現できること)
+- [4. VPC Peering](#4-vpc-peering)
+- [5. Transit Gateway](#5-transit-gateway)
+- [6. PrivateLink](#6-privatelink)
+- [7. Interface EndpointとGateway Endpoint](#7-interface-endpointとgateway-endpoint)
+- [8. VPC Lattice](#8-vpc-lattice)
+- [9. Shared VPC](#9-shared-vpc)
+- [10. Direct Connectとオンプレミス接続](#10-direct-connectとオンプレミス接続)
+- [11. 方式比較](#11-方式比較)
+- [12. 移行ケースでの判断順序](#12-移行ケースでの判断順序)
+- [13. 代表構成](#13-代表構成)
+- [14. 障害切り分け](#14-障害切り分け)
+- [15. よくある誤解](#15-よくある誤解)
+- [16. 用語集](#16-用語集)
+- [17. 公式ドキュメント](#17-公式ドキュメント)
 
-### このページ内の目次
-
-- [基本部品](#1-vpcの基本部品) · [ALB / NLB](#2-albとnlb)
-- [Peering](#4-vpc-peering) · [Transit Gateway](#5-transit-gateway) · [PrivateLink](#6-privatelink)
-- [Endpoint](#7-interface-endpointとgateway-endpoint) · [VPC Lattice](#8-vpc-lattice) · [Shared VPC](#9-shared-vpc)
-- [Direct Connect](#10-direct-connectとオンプレミス接続) · [方式比較](#11-方式比較)
-- [判断順序](#12-移行ケースでの判断順序) · [代表構成](#13-代表構成) · [障害切り分け](#14-障害切り分け)
-- [よくある誤解](#15-よくある誤解) · [用語集](#16-用語集) · [公式資料](#17-公式ドキュメント)
+<a id="このページ内の目次"></a>
 
 ---
 
@@ -1075,7 +1066,7 @@ DNS設定がない場合、S3の名前がpublic addressへ解決され、想定�
 
 ### 10.4 レイヤーごとの処理
 
-大ざっぱには、tedの言う通り次の形である。
+大ざっぱには、次の形である。
 
 ```text
 送信元IP
