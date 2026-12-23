@@ -9,3 +9,4 @@ exclude:
   - README.ja.md
   - .github
   - .git
+  - scripts

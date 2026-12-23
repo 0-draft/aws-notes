@@ -1,0 +1,23 @@
+{
+  "reviewedThrough": "2026-12-23T17:55:00Z",
+  "announcements": "\\bvpcs?\\b|nat gateway|transit gateway|privatelink|\\becs\\b|app runner|fargate|\\beks\\b|\\brds\\b|aurora|dynamodb|\\bsqs\\b|\\bsns\\b|eventbridge|\\bsts\\b|\\biam\\b|savings plan|free tier|pricing calculator",
+  "feeds": [
+    {
+      "name": "IAM",
+      "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/aws-iam-release-notes.rss"
+    },
+    {
+      "name": "ECS",
+      "url": "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/amazon-ecs-release-notes.rss"
+    },
+    {
+      "name": "PrivateLink",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-updates.rss"
+    }
+  ],
+  "checklist": [
+    "Prices in `docs/aws-cost-model.md` and the examples in the other notes",
+    "App Runner availability for new customers",
+    "Both languages, and the \"Last reviewed\" date of each note that was reviewed in full"
+  ]
+}
