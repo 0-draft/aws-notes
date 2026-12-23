@@ -13,8 +13,9 @@ The SVG files in this directory are the editable source and the files embedded b
 | Cost structure | `cost-structure.svg` | `ja/cost-structure.svg` | Cost notes |
 | Direct Connect route | `dx-packet-journey.svg` | `ja/dx-packet-journey.svg` | VPC networking notes |
 | Direct Connect packet layers | `dx-layers.svg` | `ja/dx-layers.svg` | VPC networking notes |
+| Direct Connect three destinations | `dx-three-destinations.svg` | `ja/dx-three-destinations.svg` | VPC networking notes |
 
-The Direct Connect figures show the route from on premises to an S3 interface endpoint and the packet layers on that path. Both language variants appear in the matching VPC note.
+The Direct Connect figures show the route from on premises to an S3 interface endpoint, the packet layers on that path, and the destination each device reads. Both language variants appear in the matching VPC note.
 
 ## Diagram conventions
 
