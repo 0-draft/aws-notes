@@ -211,7 +211,7 @@ RDSはVPC内のresourceとして置き、Private IPとportで接続する。
   → DB instance
 ```
 
-別VPCから接続するなら、Peering、TGW、PrivateLinkなどのネットワーク設計が関係する。ただし通常のRDS instanceをPrivateLinkのEndpoint Serviceとして直接公開する形ではないため、ネットワーク到達性をどう作るか別に考える。
+別VPCから接続するなら、Peering、TGW、PrivateLinkなどのネットワーク設計が関係する。ただし通常のRDS instanceをPrivateLinkのEndpoint Serviceとして直接公開する形ではない。NLBなしでPrivateLinkを使う方法はある。DB側がresource gatewayとresource configurationを用意して共有し、接続元がresource endpointを作る。この経路はTCP専用で、接続を開始できるのは接続元だけである。
 
 connectionは有限資源である。アプリinstanceやPodが増えるとconnectionも増えるため、poolingやRDS Proxyを検討する場合がある。
 
@@ -389,6 +389,8 @@ PK = USER#12345
 ```
 
 DynamoDBの性能問題は、SQLの実行計画よりkey分布で起きることが多い。
+
+読み取りが集中するkeyなら、cacheで吸収できる。ElastiCache Serverless for ValkeyによるDynamoDB cachingは、結果整合性の読み取りをcacheから返し、強い整合性の読み取りはDynamoDBへ送る。cacheの作成時に有効にする必要がある。書き込みが集中するkeyの解決にはならない。
 
 ### 2.7 Capacity mode
 
@@ -729,6 +731,8 @@ RDSでもDynamoDBと同様にkeyを使った検索はできる。ただし接続
 
 - [Amazon RDS read replicas](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html)
 - [Resilience in Amazon RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/disaster-recovery-resiliency.html)
+- [Access VPC resources through AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-resources.html)
+- [Caching DynamoDB with ElastiCache](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/ddb-caching.html)
 - [DynamoDB overview](https://docs.aws.amazon.com/prescriptive-guidance/latest/modernization-rdbms-dynamodb/overview.html)
 - [DynamoDB constraints](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html)
 - [DynamoDB cheat sheet](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/CheatSheet.html)

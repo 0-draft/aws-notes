@@ -129,7 +129,7 @@ Application → RDS endpoint DNS → private IP:5432 / 3306
             → security group → database instance
 ```
 
-Access from another VPC requires a network design such as peering, Transit Gateway, or a supported proxy/service pattern. A standard RDS DB instance is not directly published as a PrivateLink endpoint service; establish network reachability separately.
+Access from another VPC requires a network design such as peering, Transit Gateway, or a supported proxy/service pattern. A standard RDS DB instance is not directly published as a PrivateLink endpoint service. PrivateLink can still reach it without an NLB: the database side shares a resource configuration behind a resource gateway, and the consumer creates a resource endpoint. That path is TCP only, and only the consumer side can open connections.
 
 Connections are finite. As application instances and pods increase, connection counts increase. Use pooling or consider RDS Proxy where the workload needs it.
 
@@ -220,6 +220,8 @@ PK = USER#12345     → requests can distribute across users
 ```
 
 Many DynamoDB performance problems come from key distribution rather than a SQL execution plan.
+
+If the hot key is read-heavy, a cache can absorb the reads. DynamoDB caching with ElastiCache Serverless for Valkey serves eventually consistent reads from the cache, while strongly consistent reads still go to DynamoDB. It has to be enabled when the cache is created. It does not fix a key that is hot on writes.
 
 ### 2.7 Capacity modes
 
@@ -411,6 +413,8 @@ This is a choice between flexible relational queries and a key model designed fo
 
 - [Amazon RDS Multi-AZ deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html)
 - [Amazon RDS read replicas](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ReadRepl.html)
+- [Access VPC resources through AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-resources.html)
+- [Caching DynamoDB with ElastiCache](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/ddb-caching.html)
 - [DynamoDB data modeling building blocks](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/data-modeling-blocks.html)
 - [DynamoDB read consistency](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/HowItWorks.ReadConsistency.html)
 - [DynamoDB transactions](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/transactions.html)

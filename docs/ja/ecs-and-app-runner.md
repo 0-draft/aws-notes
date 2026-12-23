@@ -140,7 +140,14 @@ ECS on EC2
   自分たちのEC2をNodeとして登録する
   Node運用とcapacity管理が残る
   EC2の空きを詰めれば安くできる場合がある
+
+ECS Managed Instances
+  自分のアカウント内のEC2を、AWSが起動・patch・入れ替えする
+  GPUを含むinstance typeの選択と、privileged containerの実行ができる
+  EC2料金に管理料が加わる
 ```
+
+ECS Managed Instancesは両者の中間にあたる。既定では複数Taskが1台に同居するため、FargateのようなTask単位の分離はない。
 
 FargateではTaskが直接VPC内に入る。Private Subnetに置き、ALBのSGからだけapp portを許可する、といった設計ができる。
 
@@ -312,7 +319,7 @@ Kubernetesの汎用platformやaddon ecosystemが要る
 
 ### 4.2 FargateはECSの別名である
 
-違う。ECSはcontroller、FargateはTaskの置き場所である。ECS on EC2もある。
+違う。ECSはcontroller、FargateはTaskの置き場所である。ECS Managed Instancesや、自分で管理するECS on EC2もある。
 
 ### 4.3 App RunnerはECSより新しいから上位互換である
 
@@ -331,5 +338,6 @@ ECSは定義が多い分、その境界が見える。どこをAWSへ預け、�
 - [AWS App Runner availability change](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html)
 - [Choosing an AWS container service](https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-container-service.html)
 - [Amazon ECS task networking options for Fargate](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-networking.html)
+- [Amazon ECS Managed Instances](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ManagedInstances.html)
 - [Amazon ECR interface VPC endpoints](https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html)
 - [Amazon ECS interface VPC endpoints](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/vpc-endpoints.html)

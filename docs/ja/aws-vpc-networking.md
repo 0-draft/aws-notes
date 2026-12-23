@@ -128,6 +128,8 @@ VPC B: 10.0.0.0/16
 
 PrivateLinkは例外になる。接続元は相手VPCのIPへ直接routeせず、自VPC内のInterface Endpointへ送るため、相手VPCのCIDRが重複していても成立しうる。
 
+Transit Gatewayには、attachment単位の1:1 NATもある。CIDRを同じ長さの別CIDRへ対応付けるので、重複したネットワーク同士でも変換後のアドレスで通信できる。statelessでIPv4専用である。両側が同じCIDRなら、両側とも変換する。appliance modeを有効にしたVPC attachmentでは使えない。
+
 将来の接続を考慮し、組織のネットワーク担当がCIDRを割り当てる場合が多い。既存のCIDR台帳を確認せず`10.0.0.0/16`を選ぶと、既存TGWへの接続時に重複する可能性がある。
 
 ### 1.3 Subnet
@@ -239,6 +241,8 @@ NAT Gatewayは、internet側からPrivate Subnetのサーバへ新規接続を�
 
 NAT GatewayはAZ単位で置くのが基本である。1台だけだと、そのAZ障害時に他AZからも出口を失う構成になりやすい。固定費と通信量課金がかかるため、コストでも目立つ。
 
+Regional NAT Gatewayを選ぶと、1つのNAT GatewayがworkloadのあるAZへ自動で広がり、Public Subnetも要らない。課金はAZごとにかかる。新しいAZへの拡張には最大60分かかることがあり、private NATには対応しない。
+
 ### 1.7 Security Group
 
 Security GroupはENI、つまりネットワークインターフェース単位のstateful firewallである。
@@ -288,6 +292,8 @@ api.internal.example.com
 ```
 
 PeeringやTGWで接続しても、相手VPCのPrivate Hosted Zoneが自動的に参照可能になるわけではない。Route 53 Private Hosted ZoneのVPC associationまたは社内DNSの設定が別途必要である。
+
+問い合わせた名前がPrivate Hosted Zoneのドメインに一致し、recordがない場合、既定ではNXDOMAINが返る。同名のPublic Hosted Zoneは参照されない。Advanced tierのpublic DNS fallback（既定は無効）を有効にすると、publicの答えが返る。
 
 PrivateLinkではInterface Endpoint用のDNS名が発行される。条件を満たせばPrivate DNS名を使って、通常のサービス名をInterface Endpointへ解決させることもできる。
 
@@ -663,7 +669,7 @@ propagationを有効にすると、VPC CIDRがTGW Route Tableへ自動で入る�
 
 ### 5.7 制約とコスト
 
-- 重複CIDR同士は通常のTGW routingではつなげない
+- 重複CIDR同士は通常のTGW routingではつなげない（1:1 NATでの変換が要る）
 - attachmentごとに時間課金がある
 - 処理した通信量にも課金がある
 - 中央基盤の運用ルールに従う必要がある
@@ -1271,7 +1277,7 @@ Direct Connectを使うかどうかは、アプリ単体より会社のネット
 | 方式 | 何をつなぐか | 相手IPを知るか | CIDR重複 | 双方向新規接続 | 主な制御 |
 |---|---|---|---|---|---|
 | VPC Peering | VPC同士 | 知る | 不可 | 可 | Route Table、SG |
-| Transit Gateway | 多数VPC・拠点 | 知る | 原則不可 | 可 | TGW Route Table、SG |
+| Transit Gateway | 多数VPC・拠点 | 知る | 通常のroutingでは不可、1:1 NATで可 | 可 | TGW Route Table、SG |
 | PrivateLink | 特定サービス | 知らない | 可 | 原則一方向 | Allowed principal、Endpoint SG |
 | VPC Lattice | サービス同士 | 原則隠れる | 扱いやすい | 設計次第 | IAM auth policy、SG |
 | Shared VPC | 同じSubnet | 知る | 同一VPC内 | 可 | SG、中央route |
@@ -1334,7 +1340,8 @@ Direct Connectを使うかどうかは、アプリ単体より会社のネット
 ```text
 重複している
   Peering / TGWは難しい
-  PrivateLinkを検討する
+  特定サービスだけならPrivateLinkを検討する
+  広いIP到達性が要るならTGWの1:1 NATか再採番を検討する
 
 重複していない
   ネットワーク接続も候補になる
@@ -1479,7 +1486,7 @@ VPC側subnet route、TGW attachment subnet、TGW route table association、propa
 
 | 症状 | 初回確認 | 追加確認 |
 |---|---|---|
-| 名前が引けない、またはPublic IPになる | どのDNS resolverへ問い合わせているか、返ったA/AAAA | Private Hosted Zone association、Resolver rule、Private DNS設定 |
+| 名前が引けない、またはPublic IPになる | どのDNS resolverへ問い合わせているか、返ったA/AAAA | Private Hosted Zone association、Private Hosted Zoneのrecord漏れ、public DNS fallback、Resolver rule、Private DNS設定 |
 | TCPがtimeoutする | 宛先IP/port、接続元と宛先のroute | SG/NACL、TGW/Peering経路、Endpointの状態 |
 | すぐconnection refusedになる | 宛先へ到達しているか、portでlistenしているか | LB listener、target port、アプリbind address |
 | LBから5xxが返る | LB access logとtarget health reason | target SG、health check path/port、アプリ応答 |
@@ -1653,6 +1660,9 @@ Security Group = 許可
 - [Transit gateways](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-transit-gateways.html)
 - [Amazon VPC attachments in AWS Transit Gateway](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-vpc-attachments.html)
 - [How AWS Transit Gateway works](https://docs.aws.amazon.com/vpc/latest/tgw/how-transit-gateways-work.html#TGW_Scenarios)
+- [Transit Gateway NAT](https://docs.aws.amazon.com/vpc/latest/tgw/tgw-nat.html)
+- [Regional NAT gateways](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateways-regional.html)
+- [Private hosted zone public DNS fallback](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/hosted-zone-private-public-dns-fallback.html)
 - [Troubleshoot reachability issues using Reachability Analyzer](https://docs.aws.amazon.com/vpc/latest/userguide/reachability-analyzer.html)
 - [Create a service powered by AWS PrivateLink](https://docs.aws.amazon.com/vpc/latest/privatelink/create-endpoint-service.html)
 - [Access an AWS service using an interface VPC endpoint](https://docs.aws.amazon.com/vpc/latest/privatelink/create-interface-endpoint.html)

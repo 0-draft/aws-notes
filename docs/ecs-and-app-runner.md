@@ -78,6 +78,8 @@ Fargate is a compute option for tasks, not another name for ECS.
 | No host patching or node capacity pool | Host patching and capacity planning remain |
 | Less control over packing and unit price | High utilization can reduce cost |
 
+ECS Managed Instances sits between the two. AWS provisions, patches, and replaces EC2 instances in your account, and you can still choose instance types, including GPU, and run privileged containers. You pay the EC2 price plus a management fee. By default several tasks share an instance, so it does not give the per-task isolation of Fargate.
+
 Fargate tasks enter the VPC directly. A task in a private subnet can accept traffic from an ALB security group on only the application port. Private placement does not, however, create egress to ECR, CloudWatch Logs, Secrets Manager, or other AWS services.
 
 ### 1.4 Two IAM roles
@@ -193,7 +195,7 @@ No. It maintains a set of tasks. An ALB or NLB owns the ingress listener.
 
 ### 4.2 “Fargate is another name for ECS.”
 
-No. ECS is the controller; Fargate is one place to run tasks. ECS can also use EC2 capacity.
+No. ECS is the controller; Fargate is one place to run tasks. ECS can also use ECS Managed Instances or EC2 capacity that you manage.
 
 ### 4.3 “App Runner is a newer, superior version of ECS.”
 
@@ -208,5 +210,6 @@ Explain desired state, ingress, identity, network boundaries, failure domains, a
 - [AWS App Runner availability change](https://docs.aws.amazon.com/apprunner/latest/dg/apprunner-availability-change.html)
 - [Choosing an AWS container service](https://docs.aws.amazon.com/decision-guides/latest/decision-guides/choosing-aws-container-service.html)
 - [Amazon ECS task networking options for Fargate](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-networking.html)
+- [Amazon ECS Managed Instances](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ManagedInstances.html)
 - [Amazon ECR interface VPC endpoints](https://docs.aws.amazon.com/AmazonECR/latest/userguide/vpc-endpoints.html)
 - [Amazon ECS interface VPC endpoints](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/vpc-endpoints.html)

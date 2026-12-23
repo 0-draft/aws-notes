@@ -291,7 +291,7 @@ ECS Task credentialには`taskArn`の文脈が付くため、CloudTrailではど
 
 サービス間でも呼び出し元の証明が必要なら、SGやPrivateLinkでは足りず、mTLS、Athenz、SPIFFE、WIMSEなどのworkload identityが別に必要になる。
 
-AWS STSの`sts:GetWebIdentityToken`は、AWS identityを表す短期間有効なJWTを発行するAPIである。workload identityを持つRole sessionではJWT-SVIDも発行できる。このJWT-SVID機能がIAM workload identityのプレビュー対象であり、API全体がプレビューという意味ではない。利用する場合は、アカウントでの有効化、リージョン別endpoint、tokenの制約を確認する。
+AWS STSの`sts:GetWebIdentityToken`は、AWS identityを表す短期間有効なJWTを発行するAPIである。workload identityを持つRole sessionではJWT-SVIDも発行できる。このJWT-SVID機能がIAM workload identityのプレビュー対象であり、API全体がプレビューという意味ではない。プレビューの対象はAmazon EKSとAmazon Bedrock AgentCoreで、ECS Taskは対応computeに挙がっていない。利用する場合は、アカウントでの有効化、リージョン別endpoint、tokenの制約を確認する。
 
 ---
 
@@ -302,7 +302,7 @@ AWS STSの`sts:GetWebIdentityToken`は、AWS identityを表す短期間有効な
 3. Identity Policy、Resource Policy、Session Policy、Permissions Boundary、SCP、Endpoint Policyの適用範囲を確認する。
 4. `iam:PassRole`の対象Role ARNと、渡し先のAWSサービスを限定する。
 5. ECSでは、Execution Roleの操作権限とTask Roleのアプリケーション権限を分ける。
-6. 実際のAPIリクエストを検証し、CloudTrailのprincipalとsession contextを確認する。
+6. 実際のAPIリクエストを検証し、CloudTrailのprincipalとsession contextを確認する。access deniedのエラーにauthorization IDが含まれていれば、`GetRequestAuthorizationDetails`に渡して拒否の理由を調べる。
 7. 特定workloadの証明が要件になる場合、AWS権限の範囲とは別にworkload identityを定義する。
 
 ## 9. よくある誤解
@@ -332,3 +332,5 @@ AWS STSの`sts:GetWebIdentityToken`は、AWS identityを表す短期間有効な
 - [IAM JSON policy elements: Principal](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html)
 - [Granting a user permissions to pass a role to an AWS service](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html)
 - [GetWebIdentityToken API](https://docs.aws.amazon.com/STS/latest/APIReference/API_GetWebIdentityToken.html)
+- [Agent and workload identity (Preview)](https://docs.aws.amazon.com/IAM/latest/UserGuide/agent-workload-identity.html)
+- [Troubleshoot access denied with an authorization ID](https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied-authorization-id.html)

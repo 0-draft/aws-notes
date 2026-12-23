@@ -97,7 +97,7 @@
       },
       overlap: {
         title: "Resolve the CIDR overlap, or use PrivateLink",
-        summary: "VPCs with overlapping CIDRs cannot use ordinary IP routing between them. For several services, consider CIDR redesign; for one service, consider PrivateLink.",
+        summary: "VPCs with overlapping CIDRs cannot use ordinary IP routing between them. For several services, consider CIDR redesign or Transit Gateway 1:1 NAT; for one service, consider PrivateLink.",
         note: "Check the organization-wide CIDR allocation and existing routes before choosing peering or TGW. PrivateLink provides a service-specific entry point.",
         link: ["Read what overlap rules out", "124-do-cidrs-overlap"],
       },
@@ -155,7 +155,7 @@
       },
       overlap: {
         title: "CIDRの重複を解消するか、PrivateLink",
-        summary: "CIDRが重複したVPC同士は、通常のIPルーティングでは接続できません。複数のサービスへ接続するならCIDRの再設計を、単一のサービスならPrivateLinkを検討します。",
+        summary: "CIDRが重複したVPC同士は、通常のIPルーティングでは接続できません。複数のサービスへ接続するならCIDRの再設計かTransit Gatewayの1:1 NATを、単一のサービスならPrivateLinkを検討します。",
         note: "PeeringやTGWを選ぶ前に、全社のCIDR割り当てと既存のルートを確認します。PrivateLinkでは、接続元にサービス単位の入口を作ります。",
         link: ["重複している場合の選び方を読む", "124-cidrは重複していないか"],
       },

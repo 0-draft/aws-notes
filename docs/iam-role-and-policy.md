@@ -177,7 +177,7 @@ ECS task credentials carry task context, including the task ARN, which can be us
 
 If service-to-service callers must prove a workload identity, a security group or PrivateLink connection is not sufficient. Consider a deliberate identity mechanism such as mTLS or a workload identity system such as SPIFFE, and define issuance, audience, rotation, and authorization rules.
 
-AWS STS provides `sts:GetWebIdentityToken` to issue a short-lived JWT representing an AWS identity. It can issue a JWT-SVID for a role session that carries a workload identity; that JWT-SVID capability is part of IAM workload identity (Preview), rather than the whole API being a preview. Review the required account enablement, regional endpoint, and token constraints before relying on it.
+AWS STS provides `sts:GetWebIdentityToken` to issue a short-lived JWT representing an AWS identity. It can issue a JWT-SVID for a role session that carries a workload identity; that JWT-SVID capability is part of IAM workload identity (Preview), rather than the whole API being a preview. The preview covers Amazon EKS and Amazon Bedrock AgentCore, and does not list ECS tasks as supported compute. Review the required account enablement, regional endpoint, and token constraints before relying on it.
 
 ## 8. Review checklist
 
@@ -186,7 +186,7 @@ AWS STS provides `sts:GetWebIdentityToken` to issue a short-lived JWT representi
 3. Check identity policies, resource policies, session policies, permissions boundaries, SCPs, and endpoint policies that apply to the request.
 4. Scope `iam:PassRole` to intended role ARNs and destination services.
 5. In ECS, separate execution-role operations from task-role application permissions.
-6. Test the actual API request and inspect CloudTrail principal and session context.
+6. Test the actual API request and inspect CloudTrail principal and session context. If an access-denied error includes an authorization ID, pass it to `GetRequestAuthorizationDetails` to see why the request was denied.
 7. If a request needs proof of a specific workload, define workload identity separately from AWS permission scope.
 
 ## 9. Common misconceptions
@@ -214,3 +214,5 @@ No. Per-service roles reduce permissions. They do not, by themselves, make the t
 - [IAM JSON policy elements: Principal](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html)
 - [Granting a user permissions to pass a role to an AWS service](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html)
 - [GetWebIdentityToken API](https://docs.aws.amazon.com/STS/latest/APIReference/API_GetWebIdentityToken.html)
+- [Agent and workload identity (Preview)](https://docs.aws.amazon.com/IAM/latest/UserGuide/agent-workload-identity.html)
+- [Troubleshoot access denied with an authorization ID](https://docs.aws.amazon.com/IAM/latest/UserGuide/troubleshoot_access-denied-authorization-id.html)
