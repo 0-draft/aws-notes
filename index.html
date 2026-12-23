@@ -1,152 +1,94 @@
 ---
 layout: default
-title: Architecture guide
+title: How do I connect this on AWS?
 permalink: /
 lang: en
 ja_url: /ja/
 ---
 
-<section class="hero">
-  <div>
-    <p class="eyebrow">AWS notes · architecture guide</p>
-    <h1>Choose an architecture from the requirements.</h1>
-    <p class="hero-copy">Start with the connection scope or a failure symptom. The guide points to a suitable AWS pattern, its trade-offs, and the notes behind it.</p>
-  </div>
-  <aside class="hero-aside">
-    <strong>Start with the boundary</strong>
-    Decide whether the workload needs a network path or access to one service only.
-  </aside>
-</section>
+<section id="decision" class="ask" aria-labelledby="decision-title">
+  <div class="wrap">
+    <form class="questions" id="architecture-form">
+      <h1 id="decision-title">How do I connect this on AWS?</h1>
+      <p class="lead">Tell the cloud what you need to reach. It answers with a pattern to start from, what to check, and where to read more.</p>
 
-<section id="decision" class="section" aria-labelledby="decision-title">
-  <div class="section-heading">
-    <div>
-      <p class="eyebrow">Architecture selector</p>
-      <h2 id="decision-title">Select a connection requirement</h2>
-      <p>Choose the destination and required scope. The guide shows a candidate pattern, checks, and a related note.</p>
-    </div>
-  </div>
-  <div class="decision-grid">
-    <form class="surface controls" id="architecture-form">
-      <label for="use-case">Connection requirement</label>
-      <select id="use-case" name="use-case">
-        <option value="vpc">Connect to multiple services in another VPC</option>
-        <option value="service">Expose one service to another VPC</option>
-        <option value="onprem-s3">Privately connect from on premises to S3</option>
-        <option value="aws-service">Privately connect from a VPC to an AWS service</option>
-      </select>
+      <fieldset class="choices" id="use-case">
+        <legend>What do you need to reach?</legend>
+        <label><input type="radio" name="use-case" value="vpc" checked> <span>Several services in another VPC</span></label>
+        <label><input type="radio" name="use-case" value="service"> <span>One service in another VPC</span></label>
+        <label><input type="radio" name="use-case" value="aws-service"> <span>An AWS service, privately, from my VPC</span></label>
+        <label><input type="radio" name="use-case" value="onprem-s3"> <span>S3, privately, from on premises</span></label>
+      </fieldset>
 
-      <label for="cidr-overlap">Do the VPC CIDR ranges overlap?</label>
-      <select id="cidr-overlap" name="cidr-overlap">
-        <option value="no">No</option>
-        <option value="yes">Yes</option>
-        <option value="unknown">Not checked</option>
-      </select>
-      <p class="help-text">CIDR overlap affects Peering and Transit Gateway routing. For on-premises access, check the VPC range as well.</p>
+      <fieldset class="choices short" id="cidr-overlap" aria-describedby="cidr-help">
+        <legend>Do the VPC CIDR ranges overlap?</legend>
+        <label><input type="radio" name="cidr-overlap" value="no" checked> <span>No</span></label>
+        <label><input type="radio" name="cidr-overlap" value="yes"> <span>Yes</span></label>
+        <label><input type="radio" name="cidr-overlap" value="unknown"> <span>Not checked</span></label>
+        <p class="help-text" id="cidr-help">Overlap affects both peering and Transit Gateway routing.</p>
+      </fieldset>
 
-      <label for="hub-exists">Is there an existing Transit Gateway?</label>
-      <select id="hub-exists" name="hub-exists">
-        <option value="yes">Yes</option>
-        <option value="no">No</option>
-        <option value="unknown">Not checked</option>
-      </select>
-      <p class="help-text">Check the organization’s network standards and ownership before adding a separate connection.</p>
+      <fieldset class="choices short" id="hub-exists" aria-describedby="hub-help">
+        <legend>Is there already a Transit Gateway?</legend>
+        <label><input type="radio" name="hub-exists" value="yes" checked> <span>Yes</span></label>
+        <label><input type="radio" name="hub-exists" value="no"> <span>No</span></label>
+        <label><input type="radio" name="hub-exists" value="unknown"> <span>Not checked</span></label>
+        <p class="help-text" id="hub-help">Check your organization’s network standards and ownership before adding a separate connection.</p>
+      </fieldset>
+      <noscript><p class="help-text">The answer changes with JavaScript on. Without it, see the <a href="{{ '/docs/aws-vpc-networking.html#11-pattern-comparison' | relative_url }}">pattern comparison table</a>.</p></noscript>
     </form>
 
-    <section class="result-card" aria-live="polite" aria-atomic="false" aria-labelledby="result-title">
-      <div class="result-copy">
-        <p class="eyebrow" id="result-kicker">Candidate pattern</p>
-        <h3 id="result-title">Transit Gateway</h3>
-        <p id="result-summary"></p>
-        <a id="result-link" class="result-link" href="{{ '/docs/aws-vpc-networking.html' | relative_url }}">Open the related note <span aria-hidden="true">→</span></a>
-        <p class="decision-note" id="result-note"></p>
-      </div>
-      <svg id="architecture-diagram" class="architecture" viewBox="0 0 960 330" role="img" aria-labelledby="diagram-title diagram-desc" xmlns="http://www.w3.org/2000/svg">
-        <title id="diagram-title">Connection architecture</title>
-        <desc id="diagram-desc">Traffic flow from the source to the destination.</desc>
-      </svg>
-      <p class="diagram-caption">The arrows show traffic flow; the outlined areas show network boundaries.</p>
-    </section>
+    <div class="answer">
+      <img class="cloud" src="{{ '/assets/cloud.webp' | relative_url }}" alt="" width="512" height="512">
+      <section class="bubble" aria-labelledby="result-title">
+        <div aria-live="polite">
+          <h2 id="result-title">Start with Transit Gateway</h2>
+          <p id="result-summary">For connectivity to multiple services, a Transit Gateway can centralize routes. Compare peering for a small, one-to-one connection without an existing hub.</p>
+        </div>
+        <div class="flow" id="architecture-diagram" role="img" aria-label="Traffic flow from Source VPC through Transit Gateway to Service VPC."></div>
+        <h3>What to check</h3>
+        <p id="result-note">Check forward and return VPC routes, TGW route-table associations and propagation, and overlapping CIDRs.</p>
+        <a id="result-link" class="button" href="{{ '/docs/aws-vpc-networking.html#5-transit-gateway' | relative_url }}">Read about Transit Gateway</a>
+      </section>
+    </div>
   </div>
 </section>
 
-<section id="symptoms" class="section" aria-labelledby="symptoms-title">
-  <div class="section-heading">
-    <div>
-      <p class="eyebrow">Troubleshooting</p>
-      <h2 id="symptoms-title">Start from the symptom</h2>
-      <p>Use the stage that fails to narrow the checks.</p>
-    </div>
-  </div>
-  <div class="symptom-list">
-    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#14-troubleshooting' | relative_url }}"><span>DNS fails or returns a public IP</span><span>DNS settings →</span></a>
-    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#14-troubleshooting' | relative_url }}"><span>TCP connection times out</span><span>Routes and filters →</span></a>
-    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#14-troubleshooting' | relative_url }}"><span>TLS fails after connecting</span><span>TLS and names →</span></a>
-    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#14-troubleshooting' | relative_url }}"><span>Traffic works in one direction only</span><span>Return path and NACL →</span></a>
-    <a class="symptom" href="{{ '/docs/ecs-and-app-runner.html#16-fargate-network-reachability' | relative_url }}"><span>A Fargate task cannot reach an AWS API</span><span>Task role and endpoint →</span></a>
-    <a class="symptom" href="{{ '/docs/aws-vpc-networking.html#6-privatelink' | relative_url }}"><span>A PrivateLink endpoint is unavailable</span><span>Acceptance and DNS →</span></a>
-  </div>
+<section id="symptoms" class="wrap section" aria-labelledby="symptoms-title">
+  <h2 id="symptoms-title">Why isn’t it connecting?</h2>
+  <p>Find the point where it fails. Each link shows what to check first.</p>
+  <ul class="symptom-list">
+    <li><a href="{{ '/docs/aws-vpc-networking.html#141-start-from-the-symptom' | relative_url }}"><span class="see">DNS fails or returns a public IP</span> <span class="check">DNS settings</span></a></li>
+    <li><a href="{{ '/docs/aws-vpc-networking.html#141-start-from-the-symptom' | relative_url }}"><span class="see">TCP connection times out</span> <span class="check">Routes and filters</span></a></li>
+    <li><a href="{{ '/docs/aws-vpc-networking.html#142-shared-troubleshooting-sequence' | relative_url }}"><span class="see">TLS fails after connecting</span> <span class="check">TLS and names</span></a></li>
+    <li><a href="{{ '/docs/aws-vpc-networking.html#141-start-from-the-symptom' | relative_url }}"><span class="see">Traffic works in one direction only</span> <span class="check">Return path and NACL</span></a></li>
+    <li><a href="{{ '/docs/ecs-and-app-runner.html#16-fargate-network-reachability' | relative_url }}"><span class="see">A Fargate task cannot reach an AWS API</span> <span class="check">Task role and endpoint</span></a></li>
+    <li><a href="{{ '/docs/aws-vpc-networking.html#145-privatelink-endpoint-is-unavailable' | relative_url }}"><span class="see">A PrivateLink endpoint is unavailable</span> <span class="check">Acceptance and DNS</span></a></li>
+  </ul>
 </section>
 
-<section id="library" class="section" aria-labelledby="library-title">
-  <div class="section-heading">
+<section id="library" class="wrap section" aria-labelledby="library-title">
+  <div class="library-head">
     <div>
-      <p class="eyebrow">Reference notes</p>
-      <h2 id="library-title">Browse the notes</h2>
-      <p>Each note moves from service roles to trade-offs, decisions, and troubleshooting.</p>
+      <h2 id="library-title">What do you want to know?</h2>
+      <p>Six notes. Each one opens with the short answer.</p>
+    </div>
+    <div class="search">
+      <label for="note-search">Filter notes</label>
+      <input id="note-search" type="search" placeholder="NAT, DynamoDB, Spot…" autocomplete="off">
     </div>
   </div>
-  <div class="filter-row">
-    <label class="visually-hidden" for="note-search">Search the notes</label>
-    <input class="search-input" id="note-search" type="search" placeholder="Search IAM, DNS, pricing, DynamoDB…" autocomplete="off">
-    <label class="visually-hidden" for="note-category">Filter by category</label>
-    <select class="filter-select" id="note-category">
-      <option value="all">All categories</option>
-      <option value="network">Networking</option>
-      <option value="compute">Compute</option>
-      <option value="data">Data</option>
-      <option value="messaging">Messaging and events</option>
-      <option value="identity">Identity</option>
-      <option value="cost">Cost</option>
-    </select>
-  </div>
-  <div class="card-grid" id="note-grid">
-    <article class="note-card" data-category="network" data-search="vpc subnet route table security group alb nlb peering tgw transit gateway privatelink endpoint lattice shared vpc direct connect dns network">
-      <div class="tag-row"><span class="tag">Networking</span><span class="tag">Design and troubleshooting</span></div>
-      <h3>VPC networking</h3>
-      <p>VPC basics, connection patterns, Direct Connect, reference architectures, and symptom-led troubleshooting.</p>
-      <a href="{{ '/docs/aws-vpc-networking.html' | relative_url }}">Open note →</a>
+  <div class="notebook" id="note-grid">
+    {% for note in site.data.notes %}{% assign t = note.en %}{% assign url = '/docs/' | append: note.file | relative_url %}
+    <article class="note-row" data-search="{{ note.search }}" style="--tab: {{ note.color }}">
+      <p class="note-tab">{{ t.tab }}</p>
+      <h3><a href="{{ url }}">{{ t.question }}</a></h3>
+      <ul>
+        {% for l in t.links %}<li><a href="{{ url }}#{{ l.h }}">{{ l.q }}</a></li>
+        {% endfor %}
+      </ul>
     </article>
-    <article class="note-card" data-category="compute" data-search="ecs task fargate app runner express mode container service cluster iam network">
-      <div class="tag-row"><span class="tag">Compute</span><span class="tag">Runtime and deployment</span></div>
-      <h3>ECS and App Runner</h3>
-      <p>Tasks, services, Fargate networking, and the operating boundaries of App Runner and ECS Express Mode.</p>
-      <a href="{{ '/docs/ecs-and-app-runner.html' | relative_url }}">Open note →</a>
-    </article>
-    <article class="note-card" data-category="data" data-search="rds dynamodb redis database sql key query gsi consistency transaction">
-      <div class="tag-row"><span class="tag">Data</span><span class="tag">Data models</span></div>
-      <h3>RDS and DynamoDB</h3>
-      <p>Choose by access pattern, data model, consistency, operations, and cost.</p>
-      <a href="{{ '/docs/rds-vs-dynamodb.html' | relative_url }}">Open note →</a>
-    </article>
-    <article class="note-card" data-category="messaging" data-search="sts sqs sns eventbridge pubsub queue topic routing message event">
-      <div class="tag-row"><span class="tag">Messaging and events</span><span class="tag">Asynchronous systems</span></div>
-      <h3>STS / SQS / SNS / EventBridge</h3>
-      <p>Temporary credentials, queues, Pub/Sub, event routing, and common combinations.</p>
-      <a href="{{ '/docs/sts-sqs-sns-eventbridge.html' | relative_url }}">Open note →</a>
-    </article>
-    <article class="note-card" data-category="identity" data-search="iam role policy trust assume passrole confused deputy task workload identity">
-      <div class="tag-row"><span class="tag">Identity</span><span class="tag">Authentication and authorization</span></div>
-      <h3>IAM roles and policies</h3>
-      <p>Separate trust policies, permissions, PassRole, and resource policies.</p>
-      <a href="{{ '/docs/iam-role-and-policy.html' | relative_url }}">Open note →</a>
-    </article>
-    <article class="note-card" data-category="cost" data-search="cost pricing ec2 ecs eks nat gateway transfer savings plans spot estimate">
-      <div class="tag-row"><span class="tag">Cost</span><span class="tag">Estimation</span></div>
-      <h3>AWS cost model</h3>
-      <p>Build estimates from capacity, availability, data movement, operations, and commitments.</p>
-      <a href="{{ '/docs/aws-cost-model.html' | relative_url }}">Open note →</a>
-    </article>
-    <p class="empty-state" id="no-notes" hidden>No notes match these filters.</p>
+    {% endfor %}
+    <p class="empty-state" id="no-notes" role="status" hidden>No note covers that word. Try a service name such as NAT or SQS.</p>
   </div>
 </section>

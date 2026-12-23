@@ -1,0 +1,122 @@
+# One entry per note. Drives the tabs, the home page index and the footer in both languages.
+# `h` is the anchor inside the note; keep it in step with the note's heading.
+- key: vpc
+  file: aws-vpc-networking.html
+  color: "#9bdcf6"
+  search: vpc subnet route table security group alb nlb peering tgw transit gateway privatelink endpoint lattice shared vpc direct connect dns network
+  en:
+    tab: VPC
+    title: AWS VPC Networking
+    question: How should two networks talk to each other?
+    links:
+      - { q: "Peering, Transit Gateway or PrivateLink?", h: 11-pattern-comparison }
+      - { q: The CIDR ranges overlap. Now what?, h: 124-do-cidrs-overlap }
+      - { q: How do I reach S3 from on premises?, h: 102-example-upload-to-s3-from-on-premises }
+  ja:
+    tab: VPC
+    title: AWS VPCネットワーク詳細
+    question: ネットワーク同士、どうつなぐ？
+    links:
+      - { q: PeeringとTransit GatewayとPrivateLink、何が違う？, h: 11-方式比較 }
+      - { q: CIDRが重複していたら、どうする？, h: 124-cidrは重複していないか }
+      - { q: オンプレミスからS3へは、どう届く？, h: 102-オンプレミスからs3へ上げる例 }
+- key: ecs
+  file: ecs-and-app-runner.html
+  color: "#ffb877"
+  search: ecs task fargate app runner express mode container service cluster iam network
+  en:
+    tab: ECS
+    title: ECS and App Runner
+    question: Should I run this on ECS or App Runner?
+    links:
+      - { q: Can I still start with App Runner?, h: 21-current-app-runner-position }
+      - { q: Task role or task execution role?, h: 14-two-iam-roles }
+      - { q: Why can’t my private task pull its image?, h: 16-fargate-network-reachability }
+  ja:
+    tab: ECS
+    title: ECSとApp Runner
+    question: コンテナはECSとApp Runner、どっちで動かす？
+    links:
+      - { q: App Runnerは、今から使い始められる？, h: 21-現在の位置づけ }
+      - { q: Task RoleとTask Execution Role、何が違う？, h: 14-iam-roleが2つある }
+      - { q: Private SubnetのTaskがimageを取得できないのはなぜ？, h: 16-fargateのネットワーク到達性 }
+- key: data
+  file: rds-vs-dynamodb.html
+  color: "#8fe0c4"
+  search: rds dynamodb redis database sql key query gsi consistency transaction
+  en:
+    tab: Data
+    title: RDS and DynamoDB
+    question: Does my data belong in RDS or DynamoDB?
+    links:
+      - { q: "Tables first, or queries first?", h: 3-the-design-order-is-reversed }
+      - { q: What is a hot partition?, h: 26-scaling-and-hot-partitions }
+      - { q: What should I check before deciding?, h: 7-decision-checklist }
+  ja:
+    tab: データ
+    title: RDS vs DynamoDB
+    question: RDSとDynamoDB、データはどっちに置く？
+    links:
+      - { q: 先に決めるのは、テーブル？ それとも検索方法？, h: 3-設計の順序が逆 }
+      - { q: hot partitionって何？, h: 26-scaleとhot-partition }
+      - { q: 決める前に、何を確認する？, h: 7-判断チェックリスト }
+- key: messaging
+  file: sts-sqs-sns-eventbridge.html
+  color: "#ffafc6"
+  search: sts sqs sns eventbridge pubsub queue topic routing message event
+  en:
+    tab: Messaging
+    title: STS, SQS, SNS, and EventBridge
+    question: "SQS, SNS or EventBridge: which one do I need?"
+    links:
+      - { q: "SNS or EventBridge?", h: 7-sns-and-eventbridge-compared }
+      - { q: What happens when a message keeps failing?, h: 32-delivery-guarantees-and-failure-handling }
+      - { q: Why is STS in this list at all?, h: 1-service-roles }
+  ja:
+    tab: メッセージ
+    title: STS / SQS / SNS / EventBridge
+    question: SQSとSNSとEventBridge、どれを使う？
+    links:
+      - { q: SNSとEventBridge、何が違う？, h: 7-snsとeventbridgeの違い }
+      - { q: 何度も失敗するメッセージは、どうなる？, h: 32-大事な性質 }
+      - { q: STSだけ役割が違うのはなぜ？, h: 1-全体像 }
+- key: iam
+  file: iam-role-and-policy.html
+  color: "#cbbcff"
+  search: iam role policy trust assume passrole confused deputy task workload identity
+  en:
+    tab: IAM
+    title: IAM Roles and Policies
+    question: Who can use this role, and what can it do?
+    links:
+      - { q: Trust policy or permissions policy?, h: 1-role-and-policy-fundamentals }
+      - { q: What does iam:PassRole control?, h: 5-iampassrole }
+      - { q: What is a confused deputy?, h: 6-confused-deputy-and-source-conditions }
+  ja:
+    tab: IAM
+    title: IAM RoleとPolicy
+    question: このRoleは、誰が使えて何ができる？
+    links:
+      - { q: Trust PolicyとPermissions Policy、何が違う？, h: 1-roleとpolicyの基本 }
+      - { q: iam:PassRoleは何を制限する？, h: 5-iampassrole }
+      - { q: Confused deputyって何？, h: 6-confused-deputyとsourceaccount--sourcearn }
+- key: cost
+  file: aws-cost-model.html
+  color: "#cdea74"
+  search: cost pricing ec2 ecs eks nat gateway transfer savings plans spot estimate
+  en:
+    tab: Cost
+    title: AWS Cost Model
+    question: What makes an AWS bill grow?
+    links:
+      - { q: Why is EKS often called expensive?, h: 62-why-eks-is-often-called-expensive }
+      - { q: Where does data transfer cost money?, h: 3-data-movement }
+      - { q: How do I write an estimate others can check?, h: 9-building-an-estimate }
+  ja:
+    tab: コスト
+    title: AWSコストの考え方
+    question: AWSの料金は、何で増える？
+    links:
+      - { q: EKSが高いと言われるのはなぜ？, h: 62-なぜeksが高いと言われるのか }
+      - { q: データ転送は、どこでお金がかかる？, h: 3-データ移動は高い }
+      - { q: 後から検証できる見積もりは、どう作る？, h: 9-見積もりの出し方 }
