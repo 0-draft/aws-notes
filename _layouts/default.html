@@ -23,6 +23,15 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&family=Mochiy+Pop+One{% if lang == 'ja' %}&family=BIZ+UDPGothic:wght@400;700&family=BIZ+UDGothic{% endif %}&display=swap">
     <link rel="stylesheet" href="{{ '/assets/css/site.css' | relative_url }}">
+    <!-- page views, counted without cookies; the host is in the path because every site shares one GoatCounter account -->
+    <script>
+      window.goatcounter = { path: (p) => location.host + p };
+    </script>
+    <script
+      async
+      data-goatcounter="https://kanywst.goatcounter.com/count"
+      src="https://gc.zgo.at/count.js"
+    ></script>
   </head>
   <body data-locale="{{ lang }}" data-root="{{ '/' | relative_url }}"{% if note %} style="--cover: {{ note.color }}"{% endif %}>
     <a class="skip-link" href="#main">{% if lang == 'ja' %}本文へ移動{% else %}Skip to content{% endif %}</a>
