@@ -201,3 +201,7 @@ AWSサービスへPrivateに届く
 ```
 
 GitHub Actionsが`main`の更新をビルドしてPagesへ公開する。Actionsは確認済みのcommitへ固定し、Dependabotが週次で更新を確認する。リポジトリと公開サイトはインターネットから閲覧できるため、認証情報、顧客情報、非公開のホスト名やIPアドレスは登録しない。
+
+## ライセンス
+
+ノートと構成図は[CC BY 4.0](LICENSE-docs.md)、コードは[MIT](LICENSE)。AWSのサービスアイコンはAWSのもので、[AWSの条件](docs/assets/aws-icons/README.md)に従う。

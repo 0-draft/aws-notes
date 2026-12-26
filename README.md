@@ -130,3 +130,7 @@ Rates in the cost guide are dated reference points for Tokyo, not a quote. AWS p
 ## Public information
 
 This repository is public to support GitHub Pages. Review every change for secrets, customer information, internal hostnames, private addresses, and operational details before pushing.
+
+## License
+
+Notes and diagrams: [CC BY 4.0](LICENSE-docs.md). Code: [MIT](LICENSE). AWS service icons belong to AWS and keep [their own terms](docs/assets/aws-icons/README.md).
