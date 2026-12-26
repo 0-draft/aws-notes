@@ -10,6 +10,19 @@ The Japanese notes are currently more detailed; the English notes are a condense
 
 > **Transit Gateway is a road; PrivateLink is a service entrance. An interface endpoint is on the consumer side; an NLB fronts the provider service. Direct Connect is the physical path between routers.**
 
+## Interactive guides
+
+Four topics have their own site, built from `guides/` and served under the same address.
+
+| Guide | What it answers |
+| --- | --- |
+| [Credentials](https://0-draft.github.io/aws-notes/credentials/) ([source](guides/credentials/README.md)) | How AWS credentials are issued and how a request is allowed |
+| [Connectivity](https://0-draft.github.io/aws-notes/connectivity/) ([source](guides/connectivity/README.md)) | Every way from a corporate network into AWS, and [Direct Connect](https://0-draft.github.io/aws-notes/connectivity/direct-connect/) in detail |
+| [S3](https://0-draft.github.io/aws-notes/s3/) ([source](guides/s3/README.md)) | What S3 does, what it costs, and the commands for it |
+| [Bill](https://0-draft.github.io/aws-notes/bill/) ([source](guides/bill/README.md)) | Which meter each AWS service charges by, and the trap that goes with it |
+
+They were separate repositories until December 2026: `aws-credentials`, `aws-connectivity`, `aws-s3` and `aws-bill-explained`. Their history stays there.
+
 ## Architecture overview
 
 This overview groups AWS components by responsibility. Individual notes show detailed constraints, paths, and operational checks.
@@ -106,7 +119,9 @@ The diagrams use current [AWS Architecture Icons](https://aws.amazon.com/archite
 
 ```text
 .
-├── .github/workflows/pages.yml   GitHub Pages build and deploy
+├── .github/workflows/            Checks, Pages deploy, weekly freshness reports
+├── guides/                       Interactive guides, one npm package each
+├── scripts/                      Site checks and the freshness report
 ├── _layouts/default.html         Shared page shell and language switch
 ├── assets/                       Site CSS, JavaScript, favicon, and touch icon
 ├── docs/                         English Markdown source pages
@@ -121,7 +136,7 @@ The diagrams use current [AWS Architecture Icons](https://aws.amazon.com/archite
 └── README.ja.md                  Japanese repository overview
 ```
 
-The Pages source is published through GitHub Actions. Changes to Markdown or assets on `main` are built and deployed by the workflow. Action versions are pinned to reviewed commits; Dependabot checks for updates weekly. Everything in this repository is public.
+The Pages source is published through GitHub Actions. Changes to Markdown or assets on `main` are built and deployed by `ci.yml` once the notes and all four guides pass their checks. To work on a guide, run `npm ci`, `npm run dev` and `npm run check` in its directory. Action versions are pinned to reviewed commits; Dependabot checks for updates weekly. Everything in this repository is public.
 
 ## Pricing note
 
@@ -133,4 +148,4 @@ This repository is public to support GitHub Pages. Review every change for secre
 
 ## License
 
-Notes and diagrams: [CC BY 4.0](LICENSE-docs.md). Code: [MIT](LICENSE). AWS service icons belong to AWS and keep [their own terms](docs/assets/aws-icons/README.md).
+Notes and diagrams: [CC BY 4.0](LICENSE-docs.md). Code: [MIT](LICENSE). Each guide keeps the license files in its own directory. AWS service icons belong to AWS and keep [their own terms](docs/assets/aws-icons/README.md).

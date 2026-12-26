@@ -1,0 +1,33 @@
+{
+  "reviewedThrough": "2026-12-23T17:55:00Z",
+  "announcements": "direct connect|\\bvpns?\\b|transit gateway|cloud wan|privatelink|\\bvpcs?\\b|route 53|verified access|nat gateway|lattice|network firewall|interconnect|global accelerator|cloudfront|outposts|ip address|ipam|load balanc|workspaces secure browser|sse connect|now open",
+  "feeds": [
+    {
+      "name": "Transit Gateway",
+      "url": "https://docs.aws.amazon.com/vpc/latest/tgw/transit-gateway-release-notes.rss"
+    },
+    {
+      "name": "PrivateLink",
+      "url": "https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-updates.rss"
+    },
+    {
+      "name": "Route 53",
+      "url": "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/amazon-route-53-release-notes.rss"
+    },
+    {
+      "name": "Site-to-Site VPN",
+      "url": "https://docs.aws.amazon.com/vpn/latest/s2svpn/s2s-vpn-user-guide.rss"
+    }
+  ],
+  "checklist": [
+    "Site-to-Site VPN quotas and pricing: https://docs.aws.amazon.com/vpn/latest/s2svpn/vpn-limits.html",
+    "Transit Gateway and Cloud WAN pricing: https://aws.amazon.com/transit-gateway/pricing/",
+    "PrivateLink, Route 53 Resolver, Client VPN and Verified Access pricing",
+    "Direct Connect pricing, in `src/data/dxPricing.ts` and `docs/direct-connect/10-pricing.md`: https://aws.amazon.com/directconnect/pricing/ and https://aws.amazon.com/directconnect/pricing/flat-rate/",
+    "Direct Connect quotas: https://docs.aws.amazon.com/directconnect/latest/UserGuide/limits.html",
+    "Direct Connect locations and speeds: https://aws.amazon.com/directconnect/locations/",
+    "Direct Connect SLA: https://aws.amazon.com/directconnect/sla/",
+    "Both timelines (`src/features/timeline/data.ts` and `src/features/direct-connect/content/timeline.ts`) and their docs pages",
+    "`AS_OF` and `DX_AS_OF` in `src/data/asOf.ts`"
+  ]
+}

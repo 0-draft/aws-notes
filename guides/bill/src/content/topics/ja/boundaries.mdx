@@ -1,0 +1,78 @@
+---
+title: 「外」はどこから外なのか
+short: 境界
+oneLiner: 転送課金はインターネットの話じゃない。どのリングを越えたかの話だ。
+meters: ['bytes']
+order: 20
+checked: 2026-11-25
+sources:
+  - 'https://aws.amazon.com/ec2/pricing/on-demand/'
+  - 'https://aws.amazon.com/vpc/pricing/'
+  - 'https://aws.amazon.com/privatelink/pricing/'
+  - 'https://aws.amazon.com/transit-gateway/pricing/'
+  - 'https://aws.amazon.com/elasticloadbalancing/pricing/'
+  - 'https://docs.aws.amazon.com/cur/latest/userguide/cur-data-transfers-charges.html'
+  - 'https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html'
+  - 'https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html'
+  - 'https://aws.amazon.com/blogs/networking-and-content-delivery/demystifying-amazon-vpc-peering-charges/'
+  - 'https://aws.amazon.com/blogs/architecture/overview-of-data-transfer-costs-for-common-architectures/'
+---
+
+import BoundaryMap from '../../../components/BoundaryMap.astro';
+import PathDiagram from '../../../components/PathDiagram.astro';
+
+## なぜそうなるのか
+
+ほとんどの人は境界を1枚だと思っている。AWS の中か、インターネットか。想定外の請求が生まれるのはこのモデルのせいで、実際にはリングは4枚あり、そのうち3枚は越えると金が出る。
+
+リングは入れ子になっていて、それぞれが**外向きにだけ**関所になっている。内向きに落ちてくる分 (届くリクエストや、外側のリングから返ってくるレスポンス) はそれ単体では課金されない。
+
+<BoundaryMap
+  lang="ja"
+  caption="外に越えることが課金。レートを決めるのは物理的な距離ではなく、何枚のリングを抜けたか。"
+  rings={[
+    { label: 'インターネット', crossing: '$0.09/GB', note: '全サービス合算で月100GBまで無料' },
+    { label: '別リージョン', crossing: '変動', note: 'レートは送信元と宛先の組み合わせ次第' },
+    { label: '同一リージョンの別 AZ', crossing: '$0.01/GB', note: '各方向に課金' },
+    {
+      label: '同一 AZ / プライベート IP',
+      crossing: '$0.00',
+      free: true,
+      note: '無料なのはここだけ',
+    },
+  ]}
+/>
+
+設計で狙う価値があるのは一番内側のリングだ。同一 AZ 内でプライベート IP 経由なら無料。1枚外に出た瞬間に 1GB あたり1セント、しかも往復で発生する。おしゃべりなマルチ AZ のサービスメッシュが、気づくと請求書の1行になっているのはこれが理由。
+
+## で、いくらなの
+
+上の図でリージョン間を「変動」と書いたのは手抜きではない。**リージョン間転送に単一のレートは存在しない**。AWS は送信元と宛先のペアごとに値付けしているので、正しい答えは「自分の2つのリージョンを引く」しかない。
+
+そもそもレート表より usage type のほうが実用的だ。Cost Explorer で実際に検索できるのはこっちだから。
+
+- `<Region>-DataTransfer-Out-Bytes`。インターネットへ出ていく分。`USE2-DataTransfer-Out-Bytes` ならオハイオからインターネット。リージョン接頭辞がない usage type は us-east-1 を指す。
+- `<Region>-DataTransfer-Regional-Bytes`。同一リージョン内の AZ 跨ぎ。1回の転送につき2本立つと思っておく。
+
+インターネットから入ってくる分の usage type は存在しない。課金されないので、数える必要がないからだ。
+
+## 例外と罠
+
+**「VPC から出てないから大丈夫」は通用しない。** AZ の境界は VPC の内側にある。`us-east-1a` のプライベートサブネットが `us-east-1b` のプライベートサブネットと喋った時点で関所を1枚越えている。パブリック IP も Internet Gateway も一切通っていなくても、だ。
+
+**途中の装置は、距離とは別に金を取る。** 転送課金が「距離代」なら、NAT Gateway・Transit Gateway・インターフェースエンドポイント・ロードバランサはそれぞれ「関所代」を GB 単位で上乗せしてくる。しかもこっちは**方向を問わない**。インターネットからの inbound は無料でも、**NAT Gateway を通る inbound は無料ではない**。
+
+<PathDiagram
+  lang="ja"
+  caption="AZ が1枚違うだけの2つのリソース。パブリックなものは何もないのに、転送は2回課金される。"
+  nodes={[
+    { id: 'a', label: 'サービス A', sub: 'us-east-1a' },
+    { id: 'b', label: 'サービス B', sub: 'us-east-1b' },
+  ]}
+  hops={[
+    { from: 'a', to: 'b', label: 'AZ 跨ぎのリクエスト', meter: 'bytes', cost: '$0.01/GB' },
+    { from: 'b', to: 'a', label: 'AZ 跨ぎのレスポンス', meter: 'bytes', cost: '$0.01/GB' },
+  ]}
+/>
+
+**無料枠が最初の症状を隠す。** インターネット向け転送の月100GB無料は、全 AWS サービス・全リージョンを合算した枠だ。小さいワークロードなら転送課金を一度も見ずに済むくらい太い。だからこそ初めて超えた月に、請求書が「何か壊れた」ように見える。

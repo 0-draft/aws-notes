@@ -1,0 +1,159 @@
+---
+title: Whose cost is this
+short: Allocation
+oneLiner: The bill records what AWS metered, not who caused it. Turning one into the other is a system you build in advance.
+meters: []
+order: 36
+checked: 2026-11-25
+sources:
+  - 'https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/custom-tags.html'
+  - 'https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/activating-tags.html'
+  - 'https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/aws-tags.html'
+  - 'https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/configurecostallocreport.html'
+  - 'https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_StartCostAllocationTagBackfill.html'
+  - 'https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/manage-cost-categories.html'
+  - 'https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/splitcharge-cost-categories.html'
+  - 'https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/consolidated-billing.html'
+  - 'https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/con-bill-blended-rates.html'
+  - 'https://docs.aws.amazon.com/cur/latest/userguide/Lineitem-columns.html'
+  - 'https://docs.aws.amazon.com/cur/latest/userguide/split-cost-allocation-data.html'
+  - 'https://docs.aws.amazon.com/tag-editor/latest/userguide/tagging.html'
+  - 'https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/billing-limits.html'
+  - 'https://aws.amazon.com/about-aws/whats-new/2025/12/cost-allocation-tags/'
+  - 'https://aws.amazon.com/about-aws/whats-new/2026/11/split-cost-allocation-data-s3/'
+  - 'https://aws.amazon.com/about-aws/whats-new/2026/11/networking-flexible-cost-allocation/'
+---
+
+import PathDiagram from '../../../components/PathDiagram.astro';
+import SequenceDiagram from '../../../components/SequenceDiagram.astro';
+import BoundaryMap from '../../../components/BoundaryMap.astro';
+
+## Why it works that way
+
+Everything AWS records about your spending is recorded from the meter's point of view. A line item says which account, which service, which usage type, which region, which rate, and (if there was a resource) which resource. It does not say which team, which product, or which customer. The billing system does not know those things, because it never metered them.
+
+Turning "what was metered" into "who owes it" is a second system, and you are the one who builds it. There are three mechanisms and they are not interchangeable.
+
+**Tags** are metadata on a resource. Applying one is not enough: the tag key has to be activated in the Billing and Cost Management console before it appears in Cost Explorer or in a report, and only the management account of an organisation (or a standalone account) has the cost allocation tags manager at all. AWS is direct about the limit: tags are not applied to resources that were created before the tags were created.
+
+**Cost categories** sit above tags. A cost category is a key-value pair applied to every cost line item, computed by rules over billing dimensions rather than stamped on a resource: account, charge type, another cost category, Region, service, tag key, usage type, billing entity. Because they are computed, they reach charges no tag can reach, and they are effective from the start of the current month. Edit the rules on 15 October and they apply to cost and usage from 1 October.
+
+**The account** is the mechanism nobody has to configure. Every organisation has a management account that pays the charges of all its member accounts, and every line item already carries an account ID. That is the whole argument behind "one account per team": it is a billing decision as much as a security one, because it is the only allocation boundary that cannot be forgotten, mistyped, or turned on too late. Since December 2025 it can carry tags of its own: tags on an account in AWS Organizations can be activated as cost allocation tags, and they then apply to all metered usage in that account, including refunds, credits and other charges that have no resource to tag.
+
+<PathDiagram
+  lang="en"
+  caption="Neither hop costs money. The second one is the one that does not happen unless you set it up first, and it cannot be set up after the fact."
+  nodes={[
+    {
+      id: 'meter',
+      label: 'What AWS metered',
+      sub: 'account, service, usage type, rate',
+    },
+    { id: 'line', label: 'The line item', sub: 'a CUR row, sometimes with no resource ID' },
+    { id: 'owner', label: 'Who owes it', sub: 'team, product, customer' },
+  ]}
+  hops={[
+    { from: 'meter', to: 'line', label: 'AWS writes this for you', cost: 'automatic' },
+    {
+      from: 'line',
+      to: 'owner',
+      label: 'Tags, cost categories, account boundaries',
+      cost: 'you build it, in advance',
+    },
+  ]}
+/>
+
+## What it costs
+
+Allocation is free. What it costs is lead time, plus the share of the bill you never manage to attribute.
+
+There are two families of cost allocation tag. **User-defined** tags are the ones you apply; they appear in the cost allocation report with a `user:` prefix. **AWS-generated** tags use the reserved `aws:` prefix and you cannot create, edit or delete them. `aws:createdBy` records who created a resource, must be activated by the management account, is populated in a fixed list of Regions only, and is built from CloudTrail. AWS calls it best effort and warns that CloudTrail problems can leave gaps. AWS Marketplace ISVs can attach `aws:marketplace:isv:` tags to your software usage. The `awsApplication` tag, added automatically to resources associated with a Service Catalog AppRegistry application, is activated for you and does not count against the quota. The default quota is 500 active tag keys per payer account, and it can now be raised through Service Quotas.
+
+The timing is what catches people. After you apply a user-defined tag it can take up to 24 hours for the key to appear on the cost allocation tags page, and up to another 24 hours to activate after you select it. Then it starts from there. Activation is forward-only.
+
+There is one way back, and it is bounded. `StartCostAllocationTagBackfill` re-applies the current activation status to past months, but `BackfillFrom` must be the first day of a month and, in AWS's words, dates can't precede the previous twelve months. You can request one backfill every 24 hours. Read what it actually restores: the activation _status_ of tag keys, not the tags. A resource that carried no tag in March is still untagged in March after the backfill.
+
+Some charges can never be tagged, and AWS enumerates them when explaining unallocated cost in a report. Subscription-based charges, such as AWS Support and AWS Marketplace monthly fees, can't be allocated. One-time fees, such as Amazon EC2 Reserved Instance upfront charges, can't be allocated. Add services that don't support tagging, and resources that were untagged for part or all of the period, and you have the gap between your tagged total and your invoice.
+
+The mechanical reason is visible one column over in the Cost and Usage Report. `lineItem/ResourceId` is blank for usage types that aren't associated with an instantiated host (data transfers and API requests are AWS's own examples), and for line item types such as discounts, credits, and taxes. No resource, nothing to hang a tag on.
+
+<BoundaryMap
+  lang="en"
+  caption="Four layers of attribution, widest coverage first. Only one of them is free, and it is the one people think of as a security decision."
+  rings={[
+    {
+      label: 'The invoice',
+      crossing: '100% of the bill',
+      note: 'every allocation must reconcile back to this',
+    },
+    {
+      label: 'Account boundary',
+      crossing: 'no configuration',
+      free: true,
+      note: 'every line item already carries an account ID',
+    },
+    {
+      label: 'Cost category rules',
+      crossing: 'management account only',
+      note: 'effective from the 1st of the current month',
+    },
+    {
+      label: 'Cost allocation tags',
+      crossing: 'activate, then wait',
+      note: 'only charges that have a resource ID',
+    },
+  ]}
+/>
+
+Cost categories are where you deal with what tags cannot divide. Categorise the shared thing (a NAT gateway, a platform team's account, a payer-level fee) into its own cost category value, then write a split charge rule with that value as the source and the consuming teams as targets. Three allocation methods: **Proportional**, weighted by each target's cost; **Fixed**, by percentages you supply; **Even**, equal shares. An empty string as the source means uncategorised costs. A value can be a source only once, and only ten split charge rules exist per cost category.
+
+For a shared cluster there is a purpose-built answer instead. Split cost allocation data adds task-level and pod-level rows to the Cost and Usage Report for Amazon ECS and Amazon EKS, derived from the CPU and memory each container consumed on its EC2 instance, priced from the amortised instance cost, with the instance's unused capacity redistributed by utilisation. It supports user-defined cost allocation tags and Kubernetes primitives such as namespace and workload. Its cost is row count: two new usage records per task or pod per hour. Since 17 November 2026 the same mechanism also splits a shared S3 general purpose bucket by prefix, fed by S3 Storage Lens advanced metrics.
+
+Consolidated billing does the rest for free. Member account bills are, in AWS's phrasing, for informational purpose only: the management account pays. AWS shows each member account its charges as unblended costs, while still applying the organisation's tier and reservation benefits underneath.
+
+## Traps
+
+**Turning tags on after the quarter you needed them for.** The backfill window is twelve months, aligned to the first of a month, one request per day, and it restores activation status, not missing tags. If nobody tagged the resources in Q1, no amount of console work produces a Q1 answer. Activate keys the day the tagging standard is agreed, not the day finance asks.
+
+<SequenceDiagram
+  lang="en"
+  caption="Nothing here bills. The gutter is what the reports show you at each step, and the point is the two days at the top during which they show you nothing."
+  actors={[
+    { id: 'res', label: 'Your resource' },
+    { id: 'billing', label: 'Billing console' },
+    { id: 'report', label: 'Cost Explorer / CUR' },
+  ]}
+  steps={[
+    {
+      from: 'res',
+      to: 'billing',
+      label: 'Tag applied: Team=payments',
+      charge: 'key listed after up to 24h',
+    },
+    {
+      from: 'billing',
+      to: 'report',
+      label: 'Tag key selected and activated',
+      charge: 'live after up to 24h more',
+    },
+    {
+      from: 'report',
+      to: 'res',
+      label: 'Costs grouped by the tag',
+      reply: true,
+      charge: 'from activation onward only',
+    },
+    {
+      from: 'billing',
+      to: 'report',
+      label: 'Backfill request, 1st of a month',
+      charge: 'reaches back 12 months at most',
+    },
+  ]}
+/>
+
+**A tag on a resource does not tag the traffic between resources.** Tag every instance behind a NAT gateway and the gateway's processing and hourly charges are still one undivided line, because they belong to the gateway, not to the senders. Since 16 November 2026 there is an opt-in exception: attach a cost allocation policy to the NAT gateway, peering connection or instance and enable Networking flexible cost allocation, and the CUR splits NAT data processing and data transfer by the resource that sent it. The gateway's hourly charge stays whole. The same holds for anything with a blank resource ID. Shared infrastructure stays shared until a split charge rule divides it, and note that split charge results appear only on the cost categories details page in the console. AWS states plainly that they do not appear in, and do not affect, the Cost and Usage Report, Cost Explorer, or the other cost management tools. Your pipeline will not see them.
+
+**Near-duplicate keys quietly split one team into two rows.** Tag keys and tag values are both case sensitive, so `Team`, `team` and `TEAM` are three columns and one team's spend lands in three places. Trailing whitespace does the same thing invisibly. Changing a tag partway through a billing period is a related surprise: the report splits that resource into two lines, one before the change and one after.
+
+**Assuming untagged means unimportant.** The untagged remainder is not a rounding error made of forgotten toys. It is the NAT gateways, the transit gateways, the load balancers, the logging pipeline, the shared cluster, the Support fee and the reservation upfronts, the things no single team created and every team uses. On most bills it is the largest single block. Give it a cost category value and an owner before you give it a percentage.

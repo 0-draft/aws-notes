@@ -16,6 +16,7 @@ DOCS = [
     "iam-role-and-policy.md",
     "aws-cost-model.md",
 ]
+GUIDES = {"credentials", "s3", "connectivity", "bill", "bill/ja"}
 SECRET_PATTERNS = {
     "AWS access key": re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
     "GitHub token": re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}\b|github_pat_[A-Za-z0-9_]{30,}"),
@@ -87,7 +88,9 @@ text_files = [
     for path in ROOT.rglob("*")
     if path.is_file()
     and path.suffix in {".md", ".html", ".yml", ".yaml", ".js", ".css"}
-    and ".git" not in path.parts
+    and not {".git", "_site", "dist", "node_modules"} & set(path.parts)
+    # The guides are apps with checks of their own; only their overviews are read here.
+    and (path.relative_to(ROOT).parts[0] != "guides" or path.name.startswith("README"))
 ]
 for path in text_files:
     text = read(path)
@@ -99,6 +102,10 @@ for path in text_files:
             continue
         raw_path, _, fragment = target.partition("#")
         if raw_path:
+            if raw_path.strip("/") in GUIDES:
+                if not (ROOT / "guides" / raw_path.strip("/")).is_dir():
+                    errors.append(f"{path.relative_to(ROOT)}: missing guide {target}")
+                continue
             if raw_path.startswith("/"):
                 candidate = ROOT / raw_path.lstrip("/")
                 # Published Japanese pages live under /ja/docs/, sources under docs/ja/.

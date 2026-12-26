@@ -1,0 +1,583 @@
+[
+  {
+    "slug": "appfabric",
+    "name": "AWS AppFabric",
+    "category": "security",
+    "meters": ["time"],
+    "oneLiner": "Per authorised user per month, plus a small monthly add-on per user for each app beyond thirty.",
+    "trap": "The meter counts users in the connected SaaS applications, not the security people reading the output, so one large SaaS tenant sets the price. The audit logs it delivers are stored and queried at your own cost.",
+    "billOn": ["StandardUser", "AdditionalAppUser", "FreeTrialUser"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/appfabric/pricing/",
+      "https://docs.aws.amazon.com/appfabric/latest/adminguide/what-is-appfabric.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "audit-manager",
+    "name": "AWS Audit Manager",
+    "category": "security",
+    "meters": ["units"],
+    "oneLiner": "Per resource assessment, where one assessment is one piece of evidence about one resource.",
+    "trap": "A daily config snapshot across a hundred instances is a hundred assessments a day, not one, and the Config and Security Hub checks feeding evidence bill on their own. Closed to new customers since April 30, 2026.",
+    "billOn": ["USE1-Resource-Assessment-Collected"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/audit-manager/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/auditmanager/current/us-east-1/index.json",
+      "https://docs.aws.amazon.com/audit-manager/latest/userguide/audit-manager-availability-change.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "certificate-manager",
+    "name": "AWS Certificate Manager (ACM)",
+    "category": "security",
+    "meters": ["units"],
+    "oneLiner": "Public certificates you terminate on AWS are free. Exporting one, ACME, or an Amazon N2 mTLS cert is not.",
+    "trap": "Only non-exportable public certs on integrated AWS services are free. Exportable, ACME and Amazon N2 certs bill per domain name at issuance and every renewal, N2 even on AWS services, wildcards far higher.",
+    "billOn": [
+      "IssueExportablePublicCertificateDomain",
+      "IssueACMEPublicCertificateDomain",
+      "Amazon-N2-mTLS-Exportable-395d-Domain",
+      "ExportPublicCertificate"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/certificate-manager/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/ACM/current/us-east-1/index.json",
+      "https://aws.amazon.com/about-aws/whats-new/2026/11/acm-amazon-n2-certificates/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "cloud-directory",
+    "name": "Amazon Cloud Directory",
+    "category": "security",
+    "meters": ["bytes", "units"],
+    "oneLiner": "Per GB-month of directory data, plus per-request charges split by read consistency.",
+    "trap": "Writes and strongly consistent reads share the expensive request tier while eventually consistent reads sit in the cheap one, so a consistency flag decides the bill. Closed to new customers since November 7, 2025.",
+    "billOn": ["TimedStorage-ByteHrs", "Requests-Tier1", "Requests-Tier2"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/cloud-directory/pricing/",
+      "https://docs.aws.amazon.com/general/latest/gr/maintenance_services.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "cloudhsm",
+    "name": "AWS CloudHSM",
+    "category": "security",
+    "meters": ["time"],
+    "oneLiner": "Rent an HSM by the hour. Whatever crypto you run on it is unmetered.",
+    "trap": "No per-operation charge exists, so the only lever is HSM count and uptime. A production HA cluster needs at least two, and the clock keeps running on an idle HSM until you delete it.",
+    "billOn": ["CloudHSMv2Usage", "CloudHSMv2Usage-hsm2m.m"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/cloudhsm/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/CloudHSM/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "cognito",
+    "name": "Amazon Cognito",
+    "category": "security",
+    "meters": ["time", "units"],
+    "oneLiner": "User pools bill per monthly active user. Machine-to-machine tokens sit on a separate per-request meter.",
+    "trap": "Identity pools are free; user pools are not. M2M token requests never count as MAUs and app clients are free. Multi-Region replication adds a fee on every MAU, failover or not. Lite to Essentials reprices every user.",
+    "billOn": [
+      "CognitoLiteMAU",
+      "CognitoEssentialsMAU",
+      "CognitoPlusMAU",
+      "CognitoEssentialsMRRMAU",
+      "CUPM2MTokenRequestsFull"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/cognito/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonCognito/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "continuum-code-vulnerabilities",
+    "name": "AWS Continuum for code vulnerabilities",
+    "category": "security",
+    "meters": ["time", "units"],
+    "oneLiner": "A monthly fee per line of code under protection, plus inference units for the security work Continuum performs.",
+    "trap": "The context fee bills on lines of code connected, not on findings, so a clean repository still costs every month. The free trial covers Continuum penetration testing only, not code vulnerabilities.",
+    "billOn": ["ContinuumContext-Code", "ContinuumInference"],
+    "confidence": "medium",
+    "sources": [
+      "https://aws.amazon.com/continuum/pricing/",
+      "https://aws.amazon.com/about-aws/whats-new/2026/10/aws-continuum-for-code-vulnerabilities-is-now-generally-available/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSContinuumService/current/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "detective",
+    "name": "Amazon Detective",
+    "category": "security",
+    "meters": ["bytes"],
+    "oneLiner": "One meter. GB of log and finding data ingested, per account, per Region, per month.",
+    "trap": "There is no per-account or per-graph fee, so the bill tracks GuardDuty and VPC flow log volume. Widen GuardDuty coverage and Detective grows with it. A free trial hides the real number for a month.",
+    "billOn": ["PaidDataAnalyzed-Bytes"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/detective/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonDetective/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "directory-service",
+    "name": "AWS Directory Service",
+    "category": "security",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Every domain controller bills by the hour from creation to deletion, idle or not.",
+    "trap": "The console shows one directory; the bill counts domain controllers, and Managed Microsoft AD runs at least two. Sharing to another account adds its own hourly charge, and multi-Region replication bills per GB out.",
+    "billOn": ["MicrosoftAD-DC-Usage", "SharedMsftAD-Usage", "Small-SimpleAD-Usage"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/directoryservice/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDirectoryService/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "firewall-manager",
+    "name": "AWS Firewall Manager",
+    "category": "security",
+    "meters": ["time"],
+    "oneLiner": "Per policy, per Region, per month. Whatever the policy deploys bills separately at full price.",
+    "trap": "You pay the policy fee and full price for the WAF ACLs, Network Firewall endpoints and Config rules it rolls out. Shield Advanced subscribers get the policy fee waived but still pay for Config.",
+    "billOn": ["Policy", "Policy-WAF", "Policy-Network-Firewall"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/firewall-manager/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSFMS/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "guardduty",
+    "name": "Amazon GuardDuty",
+    "category": "security",
+    "meters": ["time", "bytes", "units"],
+    "oneLiner": "Priced on what it reads: per CloudTrail event, per GB of log data analyzed, per vCPU-month of runtime agent.",
+    "trap": "The per-GB meter counts log volume analyzed, so keeping traffic inside the VPC saves nothing. With Security Hub on in the same account and Region, the runtime vCPU charge moves onto the Security Hub bill.",
+    "billOn": ["PaidEventsAnalyzed", "PaidEventsAnalyzed-Bytes", "PaidEC2vCPUMonitored"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/guardduty/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonGuardDuty/current/us-east-1/index.json",
+      "https://aws.amazon.com/about-aws/whats-new/2026/10/aws-security-hub-runtime-monitoring/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "iam",
+    "name": "AWS Identity and Access Management (IAM)",
+    "category": "security",
+    "meters": [],
+    "oneLiner": "Free. Users, roles, policies, MFA, all of it.",
+    "trap": "IAM itself never bills. Access Analyzer is the part that does, and it is a separate entry: unused-access and internal-access analysers charge per monitored resource per month.",
+    "billOn": [],
+    "confidence": "high",
+    "sources": ["https://aws.amazon.com/iam/faqs/"],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "iam-access-analyzer",
+    "name": "AWS IAM Access Analyzer",
+    "category": "security",
+    "meters": ["time", "units"],
+    "oneLiner": "External access findings are free; unused and internal access analysers bill per monitored resource a month.",
+    "trap": "Switching on an unused access analyser meters every IAM role and user in the account every month, and a second analyser over the same account bills those resources again. Custom policy checks are charged per API call.",
+    "billOn": [
+      "AccessFinding-Monitored-IAM-Resources",
+      "AccessFinding-Monitored-AWS-Resources",
+      "CustomCheck-API-Requests"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/iam/access-analyzer/pricing/",
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/what-is-access-analyzer.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "iam-identity-center",
+    "name": "AWS IAM Identity Center",
+    "category": "security",
+    "meters": [],
+    "oneLiner": "Permission sets, the access portal and SSO into your accounts are all free. The identity source behind them may not be.",
+    "trap": "AWS Managed Microsoft AD as the identity source bills per domain controller hour, and a managed directory runs two of them. An external IdP or the built-in directory keeps the whole path at zero.",
+    "billOn": [],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/iam/identity-center/faqs/",
+      "https://aws.amazon.com/directoryservice/pricing/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "iam-roles-anywhere",
+    "name": "AWS IAM Roles Anywhere",
+    "category": "security",
+    "meters": [],
+    "oneLiner": "No charge for the service. The CA it trusts is usually the expensive half.",
+    "trap": "With AWS Private CA as the trust anchor you rent the CA monthly and pay again per certificate issued. Registering a CA from your own PKI as the trust anchor costs nothing anywhere along the path.",
+    "billOn": [],
+    "confidence": "medium",
+    "sources": [
+      "https://docs.aws.amazon.com/rolesanywhere/latest/userguide/introduction.html",
+      "https://aws.amazon.com/private-ca/pricing/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "inspector",
+    "name": "Amazon Inspector",
+    "category": "security",
+    "meters": ["time", "units"],
+    "oneLiner": "EC2, AMIs and Lambda meter by the hour of coverage. Container images and code repos meter per scan.",
+    "trap": "ECR bills per assessment, so a CI pipeline pushing all day pays for every initial scan and every rescan of every image. EC2 and Lambda coverage prorates by instance-hour, so short-lived hosts cost little.",
+    "billOn": [
+      "EC2-Scanning",
+      "EC2-AMI-Scanning",
+      "Lambda-Standard-Scanning",
+      "container-image-initial-scan",
+      "container-image-re-scan"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/inspector/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonInspectorV2/current/us-east-1/index.json",
+      "https://aws.amazon.com/about-aws/whats-new/2026/11/ec2-amis-scanned-through-inspector/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "iot-device-defender",
+    "name": "AWS IoT Device Defender",
+    "category": "security",
+    "meters": ["time", "units"],
+    "oneLiner": "Audit bills per device per month. Detect bills per metric datapoint reported, not per device.",
+    "trap": "ML Detect costs up to eighty times Rules Detect per datapoint, about five times at scale, and bills through its two-week training window. Detect is closed to new customers since August 31, 2026.",
+    "billOn": ["USE1-Audit", "USE1-Detect", "USE1-ML-Detect"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/iot-device-defender/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/IoTDeviceDefender/current/us-east-1/index.json",
+      "https://docs.aws.amazon.com/iot-device-defender/latest/devguide/dd-detect-availability-change.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "kms",
+    "name": "AWS Key Management Service (KMS)",
+    "category": "security",
+    "meters": ["time", "units"],
+    "oneLiner": "Two meters running together. A monthly fee per customer-managed key, and a charge on every cryptographic call.",
+    "trap": "AWS managed keys cost nothing to store, but requests against them still bill. Rotation adds a key-month for the first and second rotation only. Cross-account, the caller pays, not the key owner.",
+    "billOn": ["KMS-Keys", "KMS-Requests", "KMS-Requests-Asymmetric"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/kms/pricing/",
+      "https://docs.aws.amazon.com/kms/latest/developerguide/rotate-keys.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "license-manager",
+    "name": "AWS License Manager",
+    "category": "security",
+    "meters": [],
+    "oneLiner": "No charge of its own.",
+    "trap": "License Manager adds nothing to the bill. What catches people out is the infrastructure it steers you toward, such as EC2 Dedicated Hosts for BYOL enforcement, which bill at full per-host hourly rates.",
+    "billOn": [],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/license-manager/pricing/",
+      "https://aws.amazon.com/ec2/dedicated-hosts/faqs/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "macie",
+    "name": "Amazon Macie",
+    "category": "security",
+    "meters": ["time", "bytes"],
+    "oneLiner": "A small daily charge per S3 bucket to keep the inventory, then per GB whenever objects get inspected.",
+    "trap": "Inventory is cheap and sensitive data discovery is not. One targeted job over a large bucket can outrun a year of monitoring, and the GB counted is data scanned inside S3, nothing to do with transfer.",
+    "billOn": [
+      "PaidDataInventoryEvaluation",
+      "SensitiveDataDiscovery",
+      "PaidAutomatedObjectMonitoring"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/macie/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonMacie/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "network-firewall",
+    "name": "AWS Network Firewall",
+    "category": "security",
+    "meters": ["time", "bytes"],
+    "oneLiner": "An hourly fee for each firewall endpoint in each AZ, plus a per-GB charge on inspected traffic.",
+    "trap": "Endpoints are billed per AZ, so a three-AZ VPC runs three hourly meters before any traffic flows. The per-GB fee is on traffic processed by the firewall, which includes traffic that never leaves AWS.",
+    "billOn": ["Endpoint-Hour", "Secondary-Endpoint-Hour", "Traffic-GB-Processed"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/network-firewall/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSNetworkFirewall/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "network-security-manager",
+    "name": "AWS Network Security Manager",
+    "category": "security",
+    "meters": ["time"],
+    "oneLiner": "An hourly fee per account per Region where policies exist, plus an hourly fee per protected asset per firewall.",
+    "trap": "The account fee runs every hour a policy exists, even one guarding a single load balancer. The WAF and Shield Advanced protections it deploys bill at their own rates, and an asset behind both pays the asset fee twice.",
+    "billOn": [
+      "Usage-Trigger-Policy",
+      "Resource-ALB-WAF",
+      "Resource-CFD-WAF",
+      "Resource-APIGW-WAF",
+      "Resource-ALB-SHIELDADVANCED"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/network-security-manager/pricing/",
+      "https://docs.aws.amazon.com/network-security-manager/latest/devguide/what-is.html",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSNSM/current/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "payment-cryptography",
+    "name": "AWS Payment Cryptography",
+    "category": "security",
+    "meters": ["time", "units"],
+    "oneLiner": "A monthly charge per active key, prorated hourly, plus a per-call charge on every API operation.",
+    "trap": "A key bills from the moment its state goes complete, whether or not a transaction ever touches it, and the per-call rate stays high until you clear twenty million calls in a month.",
+    "billOn": ["USE1-ActiveKeys", "USE1-Requests"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/payment-cryptography/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/PaymentCryptography/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "private-ca",
+    "name": "AWS Private Certificate Authority",
+    "category": "security",
+    "meters": ["time", "units"],
+    "oneLiner": "You rent the CA by the month even when it issues nothing, and pay again per certificate.",
+    "trap": "The monthly CA fee starts at creation. Delete a CA and restore it inside the 7-to-30-day window and you are billed for the gap. Short-lived certificate mode costs a fraction of general-purpose mode.",
+    "billOn": [
+      "PaidPrivateCA",
+      "PrivateCertificatesIssued",
+      "ShortLivedCertificatesIssued",
+      "OCSPPerQuery"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/private-ca/pricing/",
+      "https://docs.aws.amazon.com/privateca/latest/userguide/PCARestoreCA.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "ram",
+    "name": "AWS Resource Access Manager",
+    "category": "security",
+    "meters": [],
+    "oneLiner": "Free. The shared resource still bills its owner.",
+    "trap": "Sharing is free but ownership is not. Whoever owns the transit gateway or subnet keeps paying for it, and consumers pay their own usage, so a resource share moves cost around and never removes it.",
+    "billOn": [],
+    "confidence": "high",
+    "sources": [
+      "https://docs.aws.amazon.com/ram/latest/userguide/what-is.html",
+      "https://aws.amazon.com/ram/faqs/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "secrets-manager",
+    "name": "AWS Secrets Manager",
+    "category": "security",
+    "meters": ["time", "units"],
+    "oneLiner": "Storing a secret costs a flat monthly fee. Reading it costs a little more each time.",
+    "trap": "Uncached GetSecretValue on every request is the usual blowup. Each replica, in another Region or now another account, bills as a full secret, and the fee runs whether the secret is read or not.",
+    "billOn": ["AWSSecretsManager-Secrets", "AWSSecretsManagerAPIRequest"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/secrets-manager/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSSecretsManager/current/us-east-1/index.json",
+      "https://aws.amazon.com/about-aws/whats-new/2026/11/secrets-manager-cross-account/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "security-agent",
+    "name": "AWS Continuum for Penetration Testing (formerly AWS Security Agent)",
+    "category": "security",
+    "meters": ["time"],
+    "oneLiner": "Per task-hour of autonomous penetration testing. Task-hours accumulate across parallel work.",
+    "trap": "Task-hours are cumulative, not wall clock: a pen test that finishes in four hours can bill twenty-four task-hours because the agent works in parallel. Revalidations past the third per finding bill too.",
+    "billOn": ["USE1-Penetration-Testing"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/continuum/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/SecAgent/current/us-east-1/index.json",
+      "https://aws.amazon.com/about-aws/whats-new/2026/11/continuum-pentest-pause-resume/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "security-hub",
+    "name": "AWS Security Hub",
+    "category": "security",
+    "meters": ["time", "bytes", "units"],
+    "oneLiner": "Charged per monitored resource unit per month. Threat Analytics meters separately on events, logs and runtime vCPUs.",
+    "trap": "Resource units are weighted very unevenly. One EC2 instance or Azure or GCP VM is a whole unit while it takes about a dozen Lambda functions or over a hundred IAM identities to reach the same unit.",
+    "billOn": ["MonitoredEC2", "MonitoredFunction", "EventsAnalyzed", "LogsAnalyzedBytes"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/security-hub/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSSecurityHub/current/us-east-1/index.json",
+      "https://aws.amazon.com/about-aws/whats-new/2026/10/aws-security-hub-runtime-monitoring/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "security-incident-response",
+    "name": "AWS Security Incident Response",
+    "category": "security",
+    "meters": ["units"],
+    "oneLiner": "Per security finding ingested from GuardDuty and Security Hub, past a monthly free allowance.",
+    "trap": "Findings ingested drive the bill, not incidents you actually escalate, so a chatty detection integration is what costs you. The first 10,000 a month are free, and Enterprise Support and Unified Operations pay nothing.",
+    "billOn": ["FindingIngested"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/security-incident-response/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSSecurityIncidentResponse/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "security-lake",
+    "name": "Amazon Security Lake",
+    "category": "security",
+    "meters": ["bytes"],
+    "oneLiner": "Per GB of log data delivered into the lake, plus a separate per-GB charge to normalize it to OCSF.",
+    "trap": "CloudTrail events ingest at triple the rate of other sources, and normalization bills on top of ingestion. The S3 storage, Glue, EventBridge, Lambda and SQS under the lake are all billed separately.",
+    "billOn": [
+      "USE1-PaidCloudTrailEvents-Bytes",
+      "USE1-PaidOtherLogs-Bytes",
+      "USE1-PaidNormalization-Bytes"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/security-lake/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonSecurityLake/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "shield",
+    "name": "AWS Shield (Standard and Advanced)",
+    "category": "security",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Standard is free and always on. Advanced is a subscription plus per-GB data transfer out of protected resources.",
+    "trap": "Advanced needs a one-year commitment and bills once per payer account covering the whole organization. Data transfer out of CloudFront, ELB, EC2 and Global Accelerator then meters on top of the subscription.",
+    "billOn": ["DataTransfer-Shield-Bytes"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/shield/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSShield/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "sts",
+    "name": "AWS Security Token Service (STS)",
+    "category": "security",
+    "meters": [],
+    "oneLiner": "Call AssumeRole and GetCallerIdentity as hard as you like. The STS line on your bill stays at zero.",
+    "trap": "Every STS call is a CloudTrail management event. A tight AssumeRole loop costs nothing at STS and shows up as real money in GuardDuty event analysis and in any trail beyond your first.",
+    "billOn": [],
+    "confidence": "medium",
+    "sources": [
+      "https://docs.aws.amazon.com/STS/latest/APIReference/Welcome.html",
+      "https://aws.amazon.com/iam/faqs/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "verified-access",
+    "name": "AWS Verified Access",
+    "category": "security",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Each application endpoint runs an hourly meter, and the traffic through it bills per GB.",
+    "trap": "The hourly fee attaches to each application, not to the Verified Access instance, so fifty apps means fifty meters. Normal AWS data transfer charges land on top of the data-processing fee.",
+    "billOn": [
+      "VerifiedAccess-App-Hours",
+      "VerifiedAccess-DataProcess-Bytes",
+      "VerifiedAccess-ConnectionHours"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/verified-access/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "verified-permissions",
+    "name": "Amazon Verified Permissions",
+    "category": "security",
+    "meters": ["units"],
+    "oneLiner": "Every authorization decision is a billed API request, and policy reads and writes bill too.",
+    "trap": "A BatchIsAuthorized call meters as one request however many decisions it carries, but costs thirty times a lone IsAuthorized, so batching only pays off once you pack it full. ListPolicies bills as well.",
+    "billOn": [
+      "USE1-SingleAuthorizationRequest-API-Requests",
+      "USE1-AuthorizationRequest-API-Requests",
+      "USE1-ListPolicies-API-Requests"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/verified-permissions/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVerifiedPermissions/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "waf",
+    "name": "AWS WAF",
+    "category": "security",
+    "meters": ["time", "units"],
+    "oneLiner": "Per web ACL and rule a month plus per request, until February 2027. Then per protected resource-hour plus per request.",
+    "trap": "From February 1, 2027 web ACL, rule and rule group fees go, but every associated resource bills hourly, so one ACL on fifty load balancers is fifty meters. Premium rule groups add a per-request fee on top.",
+    "billOn": ["WebACLV2", "RuleV2", "RequestV2-Tier1", "AMR-BotControl"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/waf/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/awswaf/current/us-east-1/index.json",
+      "https://aws.amazon.com/about-aws/whats-new/2026/11/aws-waf-introduces-simplified-pricing/"
+    ],
+    "checked": "2026-11-25"
+  }
+]

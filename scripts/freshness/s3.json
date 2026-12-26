@@ -1,0 +1,19 @@
+{
+  "reviewedThrough": "2026-12-23T17:55:00Z",
+  "announcements": "\\bS3\\b|\\bglacier\\b|now open",
+  "feeds": [
+    {
+      "name": "S3",
+      "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-userguide-rss-updates.rss"
+    }
+  ],
+  "verified": {
+    "dir": "data",
+    "days": 120
+  },
+  "checklist": [
+    "Prices that changed: https://aws.amazon.com/s3/pricing/",
+    "Region counts for S3, Express One Zone, S3 Tables and S3 Vectors",
+    "`data/timeline.json`, and the affected chapters in both `docs/ja` and `docs/en`"
+  ]
+}

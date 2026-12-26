@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Lists what AWS changed since the last review of this site, as a Markdown report on
-// stdout. What to watch, and the date of that review, are in freshness.json.
+// stdout. Each section of the site has its own file in freshness/: what to watch, the
+// date of that review, and the directory its paths are relative to.
 //
 // - What's New: matched on when AWS created the entry as well as its date. AWS often
 //   adds entries days after the date printed on them.
@@ -14,8 +15,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = join(here, "..");
-const config = JSON.parse(readFileSync(join(here, "freshness.json"), "utf8"));
+const SECTIONS = ["notes", "credentials", "s3", "connectivity", "bill"];
+const ALL = SECTIONS.map((name) => ({
+  name,
+  root: join(here, "..", name === "notes" ? "." : `guides/${name}`),
+  file: `scripts/freshness/${name}.json`,
+  ...JSON.parse(readFileSync(join(here, "freshness", `${name}.json`), "utf8")),
+}));
 
 const DAY = 86_400_000;
 const LOOKBACK_DAYS = 45;
@@ -26,10 +32,13 @@ const WHATS_NEW =
   "https://aws.amazon.com/api/dirs/items/search?item.directoryId=whats-new-v2&item.locale=en_US" +
   "&sort_by=item.additionalFields.postDateTime&sort_order=desc";
 
-const reviewed = new Date(config.reviewedThrough);
-if (Number.isNaN(reviewed.getTime())) throw new Error("reviewedThrough is not a date");
+for (const section of ALL) {
+  section.reviewed = new Date(section.reviewedThrough);
+  if (Number.isNaN(section.reviewed.getTime())) {
+    throw new Error(`${section.file}: reviewedThrough is not a date`);
+  }
+}
 
-const errors = [];
 const day = (date) => date.toISOString().slice(0, 10);
 const plain = (text) =>
   text
@@ -50,7 +59,7 @@ async function get(url) {
   return res.text();
 }
 
-async function attempt(name, fn) {
+async function attempt(errors, name, fn) {
   try {
     return await fn();
   } catch (error) {
@@ -59,10 +68,10 @@ async function attempt(name, fn) {
   }
 }
 
-async function announcements() {
-  const pattern = new RegExp(config.announcements, "i");
-  const oldest = reviewed.getTime() - LOOKBACK_DAYS * DAY;
-  const found = new Map();
+// Every What's New entry since the oldest review, read once and shared by all sections.
+async function whatsNew() {
+  const oldest = Math.min(...ALL.map((c) => c.reviewed.getTime())) - LOOKBACK_DAYS * DAY;
+  const all = new Map();
   for (let page = 0; page < MAX_PAGES; page++) {
     const { items } = JSON.parse(
       await get(`${WHATS_NEW}&size=${PAGE_SIZE}&page=${page}`),
@@ -72,20 +81,28 @@ async function announcements() {
       const { headline, headlineUrl, postDateTime } = item.additionalFields;
       const posted = new Date(postDateTime);
       const created = new Date(item.dateCreated.replace(/\+0000$/, "Z"));
-      if (Math.max(posted, created) > reviewed.getTime() && pattern.test(headline)) {
-        const url = new URL(headlineUrl, "https://aws.amazon.com").href;
-        found.set(item.id, `- ${day(posted)}: ${link(headline, url)}`);
-      }
+      const url = new URL(headlineUrl, "https://aws.amazon.com").href;
+      all.set(item.id, { headline, url, posted, seen: Math.max(posted, created) });
     }
     if (new Date(items.at(-1).item.additionalFields.postDateTime) < oldest) {
-      return [...found.values()];
+      return [...all.values()];
     }
   }
   throw new Error(`did not reach ${day(new Date(oldest))} in ${MAX_PAGES} pages`);
 }
 
+const news = whatsNew();
+news.catch(() => {}); // each section reports the failure itself
+
+async function announcements({ announcements: watched, reviewed }) {
+  const pattern = new RegExp(watched, "i");
+  return (await news)
+    .filter(({ headline, seen }) => seen > reviewed.getTime() && pattern.test(headline))
+    .map(({ headline, url, posted }) => `- ${day(posted)}: ${link(headline, url)}`);
+}
+
 // Feed entries carry a date and no usable time, so the day of the review is included.
-async function historyFeed({ name, url }) {
+async function historyFeed({ name, url }, reviewed) {
   const items = [...(await get(url)).matchAll(/<item>([\s\S]*?)<\/item>/g)];
   if (items.length === 0) throw new Error("no entries in the feed");
   return items.flatMap(([, item]) => {
@@ -97,7 +114,7 @@ async function historyFeed({ name, url }) {
   });
 }
 
-async function comparePage({ name, url, find, file, fileFind, ignore = [] }) {
+async function comparePage({ name, url, find, file, fileFind, ignore = [] }, root) {
   const names = (text, pattern) =>
     new Set([...text.matchAll(new RegExp(pattern, "g"))].map((m) => m[1]));
   const aws = names(await get(url), find);
@@ -116,7 +133,7 @@ async function comparePage({ name, url, find, file, fileFind, ignore = [] }) {
   ];
 }
 
-function oldData({ dir, days }) {
+function oldData({ dir, days }, root) {
   return readdirSync(join(root, dir))
     .filter((f) => f.endsWith(".json"))
     .flatMap((f) => {
@@ -128,40 +145,54 @@ function oldData({ dir, days }) {
     });
 }
 
-const [news, history, pages] = await Promise.all([
-  attempt("What's New", announcements),
-  Promise.all((config.feeds ?? []).map((f) => attempt(f.name, () => historyFeed(f)))),
-  Promise.all((config.pages ?? []).map((p) => attempt(p.name, () => comparePage(p)))),
-]);
-const sections = [
-  ["AWS announcements", news],
-  ["AWS documentation history", history.flat()],
-  ["Differences from AWS pages", pages.flat()],
-  ["Old data", config.verified ? oldData(config.verified) : []],
-];
-const count = sections.reduce((n, [, lines]) => n + lines.length, 0);
-const age = Math.floor((Date.now() - reviewed) / DAY);
+async function review(section) {
+  const { name, root, file, reviewed, feeds = [], pages = [], verified, checklist } = section;
+  const errors = [];
+  const [recent, history, compared] = await Promise.all([
+    attempt(errors, "What's New", () => announcements(section)),
+    Promise.all(feeds.map((f) => attempt(errors, f.name, () => historyFeed(f, reviewed)))),
+    Promise.all(pages.map((p) => attempt(errors, p.name, () => comparePage(p, root)))),
+  ]);
+  const parts = [
+    ["AWS announcements", recent],
+    ["AWS documentation history", history.flat()],
+    ["Differences from AWS pages", compared.flat()],
+    ["Old data", verified ? oldData(verified, root) : []],
+  ];
+  const count = parts.reduce((n, [, lines]) => n + lines.length, 0);
+  const age = Math.floor((Date.now() - reviewed) / DAY);
 
-const report = [
-  `Last review: ${day(reviewed)} (${age} days ago). Items found: ${count}.`,
-];
-if (errors.length > 0) {
-  report.push("", "## Could not check", "", ...errors.map((e) => `- ${e}`));
+  const report = [
+    `# ${name}`,
+    "",
+    `Last review: ${day(reviewed)} (${age} days ago). Items found: ${count}.`,
+  ];
+  if (errors.length > 0) {
+    report.push("", "## Could not check", "", ...errors.map((e) => `- ${e}`));
+  }
+  for (const [title, lines] of parts) {
+    if (lines.length > 0) report.push("", `## ${title} (${lines.length})`, "", ...lines);
+  }
+  report.push("", "## Check by hand", "", ...checklist.map((c) => `- [ ] ${c}`));
+  report.push("", `When done, move \`reviewedThrough\` in \`${file}\`.`);
+  return {
+    text: report.join("\n"),
+    due: count > 0 || age >= REVIEW_EVERY_DAYS,
+    failed: errors.length > 0,
+  };
 }
-for (const [title, lines] of sections) {
-  if (lines.length > 0) report.push("", `## ${title} (${lines.length})`, "", ...lines);
-}
-report.push("", "## Check by hand", "", ...config.checklist.map((c) => `- [ ] ${c}`));
-report.push(
-  "",
-  "When done, set `reviewedThrough` in `scripts/freshness.json` to the time this list was made: " +
-    `\`${new Date().toISOString().slice(0, 19)}Z\`.`,
+
+const results = await Promise.all(ALL.map(review));
+console.log(
+  `This list was made at \`${new Date().toISOString().slice(0, 19)}Z\`; that is the new ` +
+    "`reviewedThrough` for each section you finish.\n",
 );
-console.log(report.join("\n"));
+console.log(results.map((x) => x.text).join("\n\n"));
 
+const failed = results.some((x) => x.failed);
 if (process.env.GITHUB_OUTPUT) {
-  const due = count > 0 || age >= REVIEW_EVERY_DAYS;
-  appendFileSync(process.env.GITHUB_OUTPUT, `due=${due}\nfailed=${errors.length > 0}\n`);
-} else if (errors.length > 0) {
+  const due = results.some((x) => x.due);
+  appendFileSync(process.env.GITHUB_OUTPUT, `due=${due}\nfailed=${failed}\n`);
+} else if (failed) {
   process.exitCode = 1;
 }

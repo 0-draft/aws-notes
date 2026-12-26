@@ -1,0 +1,759 @@
+[
+  {
+    "slug": "agent-registry",
+    "name": "AWS Agent Registry",
+    "category": "analytics",
+    "meters": ["units"],
+    "oneLiner": "Per record held in the registry and per Search, List or Get call, each above a monthly free allowance.",
+    "trap": "Records bill on the net count present, so deleting stale entries lowers the bill. Auto-detecting every AgentCore runtime and gateway across an organization can fill the free allowance with nobody adding a record.",
+    "billOn": [
+      "Registry:Consumption-based:Records",
+      "Registry:Consumption-based:Search-API",
+      "Registry:Consumption-based:List-Get-API"
+    ],
+    "confidence": "medium",
+    "sources": [
+      "https://aws.amazon.com/bedrock/agentcore/pricing/",
+      "https://aws.amazon.com/about-aws/whats-new/2026/08/aws-agent-registry-generally-available/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/awsagentregistry/current/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "athena",
+    "name": "Amazon Athena",
+    "category": "analytics",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Bytes read off S3 per query. Query count barely matters, unless you buy provisioned capacity by the DPU-hour.",
+    "trap": "Partitioning and columnar formats are the whole game. DDL and failed queries are free, cancelled queries bill for what they already scanned, and each query rounds up to a 10 MB floor.",
+    "billOn": ["DataScannedInTB", "ReservedCapacityInDPUHours", "CodeExecutionInDPUHours"],
+    "confidence": "high",
+    "sources": ["https://aws.amazon.com/athena/pricing/", "https://aws.amazon.com/athena/faqs/"],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "augmented-ai",
+    "name": "Amazon Augmented AI (A2I)",
+    "category": "analytics",
+    "meters": ["units"],
+    "oneLiner": "Per object routed to a human reviewer, on top of whatever the workforce itself charges.",
+    "trap": "Mechanical Turk ended on September 29, 2026, yet the price list still has MTurk rate codes that carry the per-task reward in the name (MTurkAt plus the amount). A2I is in maintenance, closed to new customers.",
+    "billOn": ["A2ICustom", "A2IRek-CM-Img", "A2ITextract-AD-Form"],
+    "confidence": "medium",
+    "sources": [
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonA2I/current/us-east-1/index.json",
+      "https://docs.aws.amazon.com/general/latest/gr/maintenance_services.html",
+      "https://aws.amazon.com/about-aws/whats-new/2026/09/aws-service-availability/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "bedrock",
+    "name": "Amazon Bedrock",
+    "category": "analytics",
+    "meters": ["time", "units"],
+    "oneLiner": "On-demand meters input and output tokens. Provisioned Throughput rents model units by the hour.",
+    "trap": "Provisioned Throughput bills per model unit per hour with zero invocations, with or without a 1- or 6-month commitment. Cache-read and cache-write tokens meter separately; batch runs at a discount.",
+    "billOn": [
+      "input-tokens",
+      "output-tokens",
+      "cache-read-input-token-count",
+      "ProvisionedThroughput-1month-ModelUnits"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/bedrock/pricing/",
+      "https://docs.aws.amazon.com/bedrock/latest/userguide/cost-mgmt-understanding-cur-data.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "bedrock-agentcore",
+    "name": "Amazon Bedrock AgentCore",
+    "category": "analytics",
+    "meters": ["time", "units", "bytes"],
+    "oneLiner": "Runtime rents vCPU and memory by the hour; Gateway, Memory and each built-in tool meter separately.",
+    "trap": "CPU bills only while busy, so I/O wait is free, and Runtime v2 reclaims memory left idle for 120 seconds. Gateway charges a monthly fee per indexed tool, and observability lands on your CloudWatch bill instead.",
+    "billOn": [
+      "Runtime:Consumption-based:vCPU",
+      "Runtime:Consumption-based:Memory",
+      "Memory:Consumption-based:Short-Term-Memory",
+      "Gateway:Consumption-based:API-Invocations",
+      "BrowserTool:Consumption-based:vCPU"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/bedrock/agentcore/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonBedrockAgentCore/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "bedrock-managed-knowledge-base",
+    "name": "Amazon Bedrock Managed Knowledge Base",
+    "category": "analytics",
+    "meters": ["time", "units"],
+    "oneLiner": "Per GB-month of raw data stored and per retrieval call. Parsing, embedding and sync are folded into those two.",
+    "trap": "Agentic retrieval bills a higher per-query rate than standard retrieval. Picking your own Bedrock model for embeddings, reranking or orchestration adds token charges, and storage meters raw data, not vectors.",
+    "billOn": [
+      "Knowledge-Base:Consumption-based:Storage",
+      "Knowledge-Base:Consumption-based:Retrieval",
+      "Knowledge-Base:Consumption-based:AgenticRetrieval"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/about-aws/whats-new/2026/06/amazon-bedrock-managed-knowledge-base/",
+      "https://aws.amazon.com/blogs/machine-learning/build-enterprise-search-for-agents-with-amazon-bedrock-managed-knowledge-base/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonKnowledgeBase/current/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "bio-discovery",
+    "name": "Amazon Bio Discovery",
+    "category": "analytics",
+    "meters": ["time", "units"],
+    "oneLiner": "A monthly plan bundling a set number of Experiment Units. Extra experiments bill per unit.",
+    "trap": "Collaborators are free, so cost tracks experiments rather than seats. Unused units do not carry over, consumption scales with candidates, sequence length and model choice, and wet-lab orders bill separately.",
+    "billOn": [
+      "USE1-researchstudio-Starter",
+      "USE1-researchstudio-Pro",
+      "USE1-researchstudio-ProPlus",
+      "USE1-researchstudio-ExperimentUnits"
+    ],
+    "confidence": "medium",
+    "sources": [
+      "https://aws.amazon.com/biodiscovery/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/researchstudio/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "clean-rooms",
+    "name": "AWS Clean Rooms",
+    "category": "analytics",
+    "meters": ["time", "bytes", "units"],
+    "oneLiner": "Per CRPU-hour of query compute, per GB-month of intermediate tables, and per record for ML and matching.",
+    "trap": "Each query has a minimum billing duration: sixty seconds for Spark SQL, ten minutes for PySpark. Compute bills whichever member the collaboration names as payer, which can be a data owner rather than the query runner.",
+    "billOn": [
+      "CleanRooms-SQL-Compute",
+      "CleanRooms-SparkSQL-Compute",
+      "CleanRooms-PySpark-Compute",
+      "CleanRooms-Storage",
+      "NumberOfRecordsProcessed",
+      "StartAudienceExportJob"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/clean-rooms/pricing/",
+      "https://docs.aws.amazon.com/clean-rooms/latest/userguide/what-is.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "cloudsearch",
+    "name": "Amazon CloudSearch",
+    "category": "analytics",
+    "meters": ["time", "bytes", "units"],
+    "oneLiner": "Closed to new customers; instances bill hourly and index rebuilds bill per GB stored.",
+    "trap": "An IndexDocuments request you trigger yourself is charged against the full size of data already in the domain, so schema tweaks on a big domain hurt. Rebuilds AWS initiates on its own are not charged.",
+    "billOn": ["SearchInstance:search.small", "DocumentBatchUpload", "IndexDocuments"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/cloudsearch/pricing/",
+      "https://docs.aws.amazon.com/cloudsearch/latest/developerguide/what-is-cloudsearch.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "comprehend",
+    "name": "Amazon Comprehend",
+    "category": "analytics",
+    "meters": ["time", "units"],
+    "oneLiner": "Text is billed in 100-character units with a three-unit floor on every request.",
+    "trap": "Custom endpoints bill per inference unit per second from the moment you start them until you delete them, documents or no documents. Training bills by the hour and the trained model bills monthly.",
+    "billOn": ["DetectSentiment", "DetectEntities", "Endpoint-Time", "DocClassifier-Time"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/comprehend/pricing/",
+      "https://docs.aws.amazon.com/comprehend/latest/dg/manage-endpoints.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "comprehend-medical",
+    "name": "Amazon Comprehend Medical",
+    "category": "analytics",
+    "meters": ["units"],
+    "oneLiner": "Per unit of 100 characters, priced separately for entities, PHI, ICD-10, RxNorm and SNOMED CT.",
+    "trap": "Every request is rounded up to a 100-character minimum, so a stream of tiny calls costs far more than the raw character count suggests. Entity detection runs several times the rate of PHI detection.",
+    "billOn": [
+      "USE1-DetectEntities",
+      "USE1-DetectPHI",
+      "USE1-InferICD10CM",
+      "USE1-InferRxNorm",
+      "USE1-InferSNOMEDCT"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/comprehend/medical/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/comprehendmedical/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "data-exchange",
+    "name": "AWS Data Exchange",
+    "category": "analytics",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Data senders pay per hour each accepted data grant stays active, plus per GB-month of data stored.",
+    "trap": "AWS's own fee is trivial next to the third-party data subscription billed through it, which the provider prices and which usually runs on a fixed term you keep paying after you stop querying the data.",
+    "billOn": ["TimedActiveDataGrant-Hrs", "TimedStorage-ByteHrs"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/data-exchange/pricing/",
+      "https://docs.aws.amazon.com/data-exchange/latest/userguide/what-is.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "datazone",
+    "name": "Amazon DataZone",
+    "category": "analytics",
+    "meters": ["units", "bytes"],
+    "oneLiner": "Per API request, per GB of catalog metadata, plus compute units and recommendation tokens.",
+    "trap": "The per-user subscription charge went away in November 2024, so cost now tracks compute units and catalog storage rather than seats. Background catalog runs, lineage and AI recommendations all generate requests.",
+    "billOn": ["DataZoneRequests", "DataZoneStorage", "DataZoneCompute", "DataZoneRecommendations"],
+    "confidence": "high",
+    "sources": ["https://aws.amazon.com/datazone/pricing/", "https://aws.amazon.com/datazone/"],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "elastic-transcoder",
+    "name": "Amazon Elastic Transcoder",
+    "category": "analytics",
+    "meters": ["units"],
+    "oneLiner": "Gone since November 13, 2025; MediaConvert is the replacement.",
+    "trap": "AWS discontinued the service on November 13, 2025 and console access went with it. Billing was per minute of output, rounded up to a whole minute per file, SD at half the HD rate, failed transcodes usually free.",
+    "billOn": ["ets-hd-success", "ets-sd-success"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/blogs/media/support-for-amazon-elastic-transcoder-ending-soon/",
+      "https://aws.amazon.com/elastictranscoder/faqs/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "elemental-inference",
+    "name": "AWS Elemental Inference",
+    "category": "analytics",
+    "meters": ["time"],
+    "oneLiner": "Per minute a feed processes source video, at a rate set by how many AI features that feed has switched on.",
+    "trap": "Rates are per feed, not per feature: a second feature on the same feed raises the minute rate by about half, not double. Functions call Bedrock models billed separately, and playground jobs add MediaConvert charges.",
+    "billOn": ["EINF-1F-DEFAULT", "EINF-2F-DEFAULT", "EINF-3F-DEFAULT", "EINF-4F-DEFAULT"],
+    "confidence": "high",
+    "sources": [
+      "https://docs.aws.amazon.com/elemental-inference/latest/userguide/pricing-for-inference.html",
+      "https://aws.amazon.com/about-aws/whats-new/2026/11/elemental-inference-functions-decisions/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSElementalInference/current/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "emr",
+    "name": "Amazon EMR",
+    "category": "analytics",
+    "meters": ["time"],
+    "oneLiner": "An EMR charge per second on every node, stacked on top of the EC2 and EBS bills.",
+    "trap": "Long-running clusters keep accruing charges until you shut them down, idle or busy. Auto-terminate transient jobs. EMR Serverless meters vCPU-hours, memory GB-hours and storage instead.",
+    "billOn": ["BoxUsage:instanceType", "EMR-SERVERLESS-vCPUHours", "EMR-SERVERLESS-MemoryGBHours"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/emr/pricing/",
+      "https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-plan-longrunning-transient.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "entity-resolution",
+    "name": "AWS Entity Resolution",
+    "category": "analytics",
+    "meters": ["units"],
+    "oneLiner": "Per record processed or matched, plus a one-off fee for each data matching workflow you create.",
+    "trap": "You are billed on records fed in, not on matches found, so sweeping a whole table to catch a few duplicates costs the same as one that matches everything. Provider-based matching bills the records it prepares as well.",
+    "billOn": ["RecordsMatched", "KnownIdentifiers", "WorkflowFee"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/entity-resolution/pricing/",
+      "https://docs.aws.amazon.com/entityresolution/latest/userguide/what-is-service.html",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSEntityResolution/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "forecast",
+    "name": "Amazon Forecast",
+    "category": "analytics",
+    "meters": ["time", "bytes", "units"],
+    "oneLiner": "Closed to new signups; existing users pay per GB imported, per training hour, per thousand data points.",
+    "trap": "Data points multiply fast. A predictor emits a point for every quantile at every step of the horizon across all series, and explanations multiply that again by the number of attributes explained.",
+    "billOn": ["DataInjection", "TrainingHours", "ForecastDataPoints"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/forecast/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonForecast/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "fraud-detector",
+    "name": "Amazon Fraud Detector",
+    "category": "analytics",
+    "meters": ["time", "units"],
+    "oneLiner": "Closed to new customers. Predictions are cheap per call; the deployed model holds the meter open.",
+    "trap": "Billed training compute hours can exceed elapsed training time, because Fraud Detector picks bigger instances than the baseline spec. A deployed model then bills hourly for hosting until you undeploy it.",
+    "billOn": ["TrainingHrs", "HostingHrs", "FraudPrediction-OnlineFraudInsights"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/fraud-detector/pricing/",
+      "https://docs.aws.amazon.com/frauddetector/latest/ug/frauddetector-pricing.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "glue",
+    "name": "AWS Glue",
+    "category": "analytics",
+    "meters": ["time", "units"],
+    "oneLiner": "Jobs, crawlers and sessions rent DPUs by the second. The Data Catalog bills objects and requests.",
+    "trap": "Crawler runs carry a ten-minute minimum, so crawling every five minutes bills continuously. ETL jobs have a one-minute minimum. Over-provisioned DPUs cost the same idle as busy.",
+    "billOn": ["ETL-DPU-Hour", "Crawler-DPU-Hour", "Catalog-Request", "Catalog-Storage"],
+    "confidence": "high",
+    "sources": ["https://aws.amazon.com/glue/pricing/", "https://aws.amazon.com/glue/faqs/"],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "ground-truth",
+    "name": "Amazon SageMaker Ground Truth",
+    "category": "analytics",
+    "meters": ["units"],
+    "oneLiner": "You pay per reviewed object, and with a vendor workforce, twice over.",
+    "trap": "Ground Truth bills per dataset object reviewed, and a vendor workforce adds its own per-label Marketplace price. Mechanical Turk ended on September 29, 2026, and Ground Truth is in maintenance, closed to new customers.",
+    "billOn": ["LabeledObject"],
+    "confidence": "medium",
+    "sources": [
+      "https://docs.aws.amazon.com/sagemaker/latest/dg/sms-workforce-management.html",
+      "https://aws.amazon.com/sagemaker/ai/pricing/",
+      "https://aws.amazon.com/about-aws/whats-new/2026/09/aws-service-availability/",
+      "https://docs.aws.amazon.com/general/latest/gr/maintenance_services.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "healthomics",
+    "name": "AWS HealthOmics",
+    "category": "analytics",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Workflow compute per instance-hour, run storage per GB-hour, sequence stores per gigabase-month.",
+    "trap": "Sequence store storage meters per gigabase, not per GB, so compression does not save you. Static run storage bills for the whole run at the capacity you provisioned, not the busy part.",
+    "billOn": [
+      "WorkflowType:Private-omics.m.large-hours",
+      "WorkflowType:Private-RunStorage-GB-hour",
+      "StorageClass:Active-Gigabase-hour",
+      "StorageClass:Archive-Gigabase-hour",
+      "AnalyticsType:Variant-Bytes-hour"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/healthomics/pricing/",
+      "https://aws.amazon.com/healthomics/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "iot-analytics",
+    "name": "AWS IoT Analytics",
+    "category": "analytics",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Support ended on December 15, 2025.",
+    "trap": "While it ran, the same data got metered three ways: per GB through the pipeline, per TB scanned by dataset SQL, and per GB-month for the raw and processed copies kept side by side. Console and resources are gone now.",
+    "billOn": ["DataProcessing-Bytes", "DataScanned-TB", "RawStorage-ByteHrs"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/about-aws/whats-new/2025/05/aws-service-changes/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSIoTAnalytics/current/us-east-1/index.json",
+      "https://docs.aws.amazon.com/greengrass/v1/developerguide/iot-analytics-connector.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "ivs",
+    "name": "Amazon Interactive Video Service (IVS)",
+    "category": "analytics",
+    "meters": ["time", "units"],
+    "oneLiner": "Input hours and viewer output hours, both by the hour; chat adds a per-message charge.",
+    "trap": "Input hours accrue for as long as you push video at a channel, with zero viewers watching. Output hours are a separate meter that scales with audience, so a test stream left broadcasting overnight still bills.",
+    "billOn": ["Input-Standard-Hours", "Output-HD-Hours", "Messaging-Requests"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/ivs/pricing/",
+      "https://docs.aws.amazon.com/ivs/latest/LowLatencyUserGuide/what-is.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "kendra",
+    "name": "Amazon Kendra",
+    "category": "analytics",
+    "meters": ["time", "units"],
+    "oneLiner": "An empty index costs exactly what a busy one costs.",
+    "trap": "AWS states it plainly: once an index exists you pay for it with zero documents and zero queries, and deleting it is the only way to stop the meter. Kendra closed to new customers on July 30, 2026.",
+    "billOn": ["KendraEnterpriseEdition", "KendraStorageCapacityUnit", "KendraQueryCapacityUnit"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/kendra/pricing/",
+      "https://docs.aws.amazon.com/kendra/latest/dg/adjusting-capacity.html",
+      "https://docs.aws.amazon.com/kendra/latest/dg/kendra-availability-change.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "lake-formation",
+    "name": "AWS Lake Formation",
+    "category": "analytics",
+    "meters": ["bytes", "units"],
+    "oneLiner": "Permissions and LF-Tags are free. Data filtering and storage optimization are not.",
+    "trap": "Permissions and LF-Tags cost nothing. The storage optimizer belonged to Governed Tables, shut down at the end of 2024, so optimization now bills through the Glue Data Catalog instead.",
+    "billOn": [],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/lake-formation/pricing/",
+      "https://docs.aws.amazon.com/lake-formation/latest/dg/data-filtering.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "lex",
+    "name": "Amazon Lex",
+    "category": "analytics",
+    "meters": ["units"],
+    "oneLiner": "Per request, priced differently for speech and text, and differently again for streaming turns.",
+    "trap": "In request-and-response mode every single user turn is a separate billable request, so a ten-turn conversation is ten charges. Speech requests cost several times a text request for the same turn.",
+    "billOn": [
+      "en-US-SpeechToText-Req",
+      "en-US-TextToText-Req",
+      "en-US-SpeechToSpeech-Str",
+      "en-US-DTMFToText-Str"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/lex/pricing/",
+      "https://docs.aws.amazon.com/lexv2/latest/dg/what-is.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "managed-flink",
+    "name": "Amazon Managed Service for Apache Flink",
+    "category": "analytics",
+    "meters": ["time", "bytes"],
+    "oneLiner": "KPUs bill by the second for as long as the application is RUNNING.",
+    "trap": "Every application pays one extra KPU for orchestration and Studio notebooks pay two, and each start carries a ten-minute minimum charge. Running application storage bills per GB-month on top.",
+    "billOn": ["KPU-Hour", "KPU-Hour-Interactive", "RunningApplicationStorage"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/managed-service-apache-flink/pricing/",
+      "https://docs.aws.amazon.com/managed-flink/latest/java/how-pricing.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "mediaconnect",
+    "name": "AWS Elemental MediaConnect",
+    "category": "analytics",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Flows and outputs bill by the hour, and transport-stream data transfer bills per GB on top.",
+    "trap": "A running flow charges hourly with or without traffic, and router, CDI and JPEG XS outputs add their own hourly rate. Only a flow in standby is free. Reserved outbound bandwidth locks you into a 12-month commitment.",
+    "billOn": [
+      "Usage-Hours",
+      "DataTransfer-Out-Hours",
+      "DataTransfer-Out-Bytes",
+      "Reserved-DataTransfer-Out-Hours"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/mediaconnect/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSMediaConnect/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "mediaconvert",
+    "name": "AWS Elemental MediaConvert",
+    "category": "analytics",
+    "meters": ["units", "time"],
+    "oneLiner": "Per minute of output, times a multiplier for every codec, resolution and feature you turn on.",
+    "trap": "Billing counts output minutes rather than source minutes. A 10-minute mezzanine encoded into a six-rung ABR ladder bills 60 minutes, and each rung applies its own resolution and frame-rate multiplier.",
+    "billOn": ["Normalized-Transcode-Minute-Basic", "Normalized-Transcode-Minute-Professional"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/mediaconvert/pricing/",
+      "https://docs.aws.amazon.com/mediaconvert/latest/ug/usage-report-understand.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "medialive",
+    "name": "AWS Elemental MediaLive",
+    "category": "analytics",
+    "meters": ["time"],
+    "oneLiner": "Every input and output bills by the hour.",
+    "trap": "Stopping a channel does not take it to zero. MediaLive has an explicit idle-channel charge for stopped channels and an idle charge for push inputs; only pull inputs are free while idle. Delete to stop paying.",
+    "billOn": ["OUT-AVC-HD-30-E", "OUT-IDLE", "IN-IDLE"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/medialive/pricing/",
+      "https://docs.aws.amazon.com/medialive/latest/ug/pricing.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "mediapackage",
+    "name": "AWS Elemental MediaPackage",
+    "category": "analytics",
+    "meters": ["bytes"],
+    "oneLiner": "Two per-GB meters: what goes in, and what gets packaged back out.",
+    "trap": "Live ingest is metered per GB, so a high-bitrate contribution feed costs money before a viewer connects. VOD has no ingest charge at all: only packaging on the way out.",
+    "billOn": ["EMP-ingest-bytes", "EMP-origin-packaging-bytes"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/mediapackage/pricing/",
+      "https://docs.aws.amazon.com/mediapackage/latest/ug/pricing-for-emp.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "mediatailor",
+    "name": "AWS Elemental MediaTailor",
+    "category": "analytics",
+    "meters": ["units", "time", "bytes"],
+    "oneLiner": "Ad insertions bill per thousand, but a Channel Assembly channel bills every hour it runs.",
+    "trap": "Two products share one bill. Ad insertion meters per thousand insertions, while Channel Assembly meters per running channel hour, so a linear channel with no audience still accrues hours. Ad delivery is per GB.",
+    "billOn": ["EMT-AdInsertion", "EMT-ChannelHoursBasic", "DataTransfer-Out-Bytes"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/mediatailor/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSElementalMediaTailor/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "nova-act",
+    "name": "Amazon Nova Act",
+    "category": "analytics",
+    "meters": ["time"],
+    "oneLiner": "Per agent hour, measured as real elapsed time while a browser automation agent is working.",
+    "trap": "Parallel agents each run their own clock, so a fleet multiplies the meter even on one workflow. Human-in-the-loop waiting is excluded, but S3 and the browser tooling the agent drives bill separately.",
+    "billOn": ["USE1-act"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/nova/pricing/",
+      "https://docs.aws.amazon.com/nova-act/latest/userguide/what-is-nova-act.html",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/NovaAct/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "opensearch",
+    "name": "Amazon OpenSearch Service",
+    "category": "analytics",
+    "meters": ["time", "bytes", "units"],
+    "oneLiner": "Rent the cluster by the hour plus the storage under it. Searches themselves are free.",
+    "trap": "Nodes bill around the clock with nobody querying. Classic Serverless collections floor at two OCUs, while NextGen collections scale to zero after ten idle minutes. Node-to-node traffic is free.",
+    "billOn": [
+      "ESInstance:instanceType",
+      "ES:GP3-Storage",
+      "IndexingOCU",
+      "SearchOCU",
+      "Nova-2-lite:Standard:in-region:Input-Token"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/opensearch-service/pricing/",
+      "https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-scaling.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "personalize",
+    "name": "Amazon Personalize",
+    "category": "analytics",
+    "meters": ["time", "bytes", "units"],
+    "oneLiner": "Ingest bills per GB, training bills per hour, recommendations bill per thousand.",
+    "trap": "An active campaign bills at least its minimum provisioned TPS with zero requests, and each active recommender carries an hourly rate that keeps running with no traffic. Stop or delete what you are not using.",
+    "billOn": ["DataIngestion", "TrainingHour", "RealTimeRecommendations"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/personalize/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonPersonalize/current/us-east-1/index.json",
+      "https://docs.aws.amazon.com/personalize/latest/dg/campaigns.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "polly",
+    "name": "Amazon Polly",
+    "category": "analytics",
+    "meters": ["units"],
+    "oneLiner": "You pay per character of text synthesized. Generative and long-form voices cost far more than standard.",
+    "trap": "Speech Marks requests bill at the same per-character rate as audio, so asking for both doubles the text you pay for. Replaying a stored MP3 costs nothing; re-synthesizing the same string charges again.",
+    "billOn": [
+      "SynthesizeSpeech-Characters",
+      "SynthesizeSpeechNeural-Characters",
+      "SynthesizeSpeechGenerative-Characters"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/polly/pricing/",
+      "https://docs.aws.amazon.com/polly/latest/dg/speechmarks.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "q",
+    "name": "Amazon Q",
+    "category": "analytics",
+    "meters": ["time", "units"],
+    "oneLiner": "Closed to new customers. Named-user seats by the month, plus index units billed by the hour.",
+    "trap": "Index units accrue hourly regardless of query volume, alongside seats you keep paying for on behalf of dormant users. Embedded and anonymous access bills consumption units per ChatSync call instead.",
+    "billOn": [
+      "Amazon-Q-Business-Pro-Month",
+      "Amazon-Q-Business-Lite-Month",
+      "Q-Business-Enterprise-Index"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/q/business/pricing/",
+      "https://docs.aws.amazon.com/amazonq/latest/qbusiness-ug/tiers.html",
+      "https://docs.aws.amazon.com/amazonq/latest/qbusiness-ug/qbusiness-availability-change.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "quick-suite",
+    "name": "Amazon Quick Suite",
+    "category": "analytics",
+    "meters": ["time", "bytes"],
+    "oneLiner": "A per-user monthly or annual plan, plus agent hours and pooled index storage billed as overage past each allowance.",
+    "trap": "Only the Free plan has no seat charge. Essentials, Professional and Enterprise add a flat monthly infrastructure fee per account, and agent hours keep metering while Quick waits on an external tool.",
+    "billOn": [
+      "QuickSuiteMonthly-QuickSuiteMonthlyTeam",
+      "QuickSuiteYearly-QuickSuiteYearlyTeam",
+      "USE1-IndexCapacity",
+      "USE1-AgentHour"
+    ],
+    "confidence": "medium",
+    "sources": ["https://aws.amazon.com/quick/pricing/", "https://aws.amazon.com/quick/"],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "quicksight",
+    "name": "Amazon QuickSight",
+    "category": "analytics",
+    "meters": ["time", "bytes", "units"],
+    "oneLiner": "Now the Quick Sight part of Quick Suite. Seats billed monthly per named user, plus SPICE capacity by the GB.",
+    "trap": "Author and reader seats bill the full month for someone who never logs in. SPICE is charged per GB-month on top, and the embedded capacity plans buy 30-minute sessions in blocks instead of seats.",
+    "billOn": ["Author-Pro-Enterprise-Month", "Reader-Enterprise-Month", "QS-Enterprise-SPICE"],
+    "confidence": "medium",
+    "sources": [
+      "https://aws.amazon.com/quick/quicksight/pricing/",
+      "https://docs.aws.amazon.com/quick/latest/userguide/spice.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "rekognition",
+    "name": "Amazon Rekognition",
+    "category": "analytics",
+    "meters": ["time", "units"],
+    "oneLiner": "Images bill per image, video per minute, custom models per hour while they are up.",
+    "trap": "A running Custom Labels model bills inference hours with no images going through it, and training bills by the hour as well. Stored face and user vectors carry a monthly charge each.",
+    "billOn": [
+      "Group1-ImagesProcessed",
+      "MinsOfArchVideoProcessed",
+      "inferenceminutes",
+      "FaceVectorsStored"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/rekognition/pricing/",
+      "https://docs.aws.amazon.com/rekognition/latest/customlabels-dg/running-model.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "sagemaker",
+    "name": "Amazon SageMaker AI",
+    "category": "analytics",
+    "meters": ["time", "units"],
+    "oneLiner": "Training stops billing when the job ends. A real-time endpoint bills until you delete it.",
+    "trap": "An endpoint charges instance-hours from creation to deletion with zero invocations, which is the usual SageMaker surprise. Serverless and asynchronous inference both scale to zero for bursty traffic.",
+    "billOn": ["Host:instanceType", "Train:instanceType", "Notebk:instanceType"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/sagemaker/ai/pricing/",
+      "https://docs.aws.amazon.com/sagemaker/latest/dg/realtime-endpoints.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "textract",
+    "name": "Amazon Textract",
+    "category": "analytics",
+    "meters": ["units"],
+    "oneLiner": "Per page, at a rate set by which features you ask for.",
+    "trap": "Forms, Tables and Queries requested together on one page charge a single combined per-page rate, higher than any feature alone. A 200-page PDF is 200 pages, and reprocessing it bills again.",
+    "billOn": [
+      "SyncTextPagesProcessed",
+      "SyncFormsPagesProcessed",
+      "AsyncFormsQueriesTablesPagesProcessed"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/textract/pricing/",
+      "https://docs.aws.amazon.com/textract/latest/APIReference/API_AnalyzeDocument.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "transcribe",
+    "name": "Amazon Transcribe",
+    "category": "analytics",
+    "meters": ["units"],
+    "oneLiner": "Billed on audio duration in one-second increments, with no per-request minimum on standard transcription.",
+    "trap": "The old fifteen-second floor is gone for standard transcription, but generative call summarization still bills 15 seconds minimum per request. Call Analytics, Medical and redaction each carry their own rate.",
+    "billOn": ["TranscribeAudio", "StreamingAudio", "CallAnalyticsTranscribeAudio"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/transcribe/pricing/",
+      "https://aws.amazon.com/transcribe/faqs/",
+      "https://docs.aws.amazon.com/transcribe/latest/dg/what-is.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "translate",
+    "name": "Amazon Translate",
+    "category": "analytics",
+    "meters": ["units"],
+    "oneLiner": "Source characters, whitespace included.",
+    "trap": "Every space counts, and translating an unchanged string again bills again, so cache the output. Active Custom Translation runs at four times the standard per-character rate.",
+    "billOn": ["TranslateText", "TranslateDocument", "ActiveCustomTranslationJob"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/translate/pricing/",
+      "https://docs.aws.amazon.com/translate/latest/dg/customizing-translations.html"
+    ],
+    "checked": "2026-11-25"
+  }
+]

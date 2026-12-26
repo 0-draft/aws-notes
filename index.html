@@ -92,3 +92,17 @@ ja_url: /ja/
     <p class="empty-state" id="no-notes" role="status" hidden>No note covers that word. Try a service name such as NAT or SQS.</p>
   </div>
 </section>
+
+<section id="guides" class="wrap section" aria-labelledby="guides-title">
+  <h2 id="guides-title">Interactive guides</h2>
+  <p>Four topics that needed more than a note: diagrams you can step through, search and calculate with.</p>
+  <div class="notebook">
+    {% for g in site.data.guides %}{% assign t = g.en %}
+    <article class="note-row" style="--tab: {{ g.color }}">
+      <p class="note-tab">{{ t.tab }}</p>
+      <h3><a href="{{ '/' | append: g.path | append: '/' | relative_url }}">{{ t.title }}</a></h3>
+      <p class="guide-text">{{ t.text }}</p>
+    </article>
+    {% endfor %}
+  </div>
+</section>

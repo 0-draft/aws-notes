@@ -47,6 +47,7 @@
           <a href="{{ root | relative_url }}#decision">{% if lang == 'ja' %}つなぎ方を選ぶ{% else %}Pick a connection{% endif %}</a>
           <a href="{{ root | relative_url }}#symptoms">{% if lang == 'ja' %}つながらないとき{% else %}Troubleshoot{% endif %}</a>
           <a href="{{ root | relative_url }}#library">{% if lang == 'ja' %}ノート{% else %}Notes{% endif %}</a>
+          <a href="{{ root | relative_url }}#guides">{% if lang == 'ja' %}ガイド{% else %}Guides{% endif %}</a>
         </nav>
         {% if lang == 'ja' and page.en_url %}<a class="language-switch" href="{{ page.en_url | relative_url }}" lang="en" hreflang="en">English</a>{% elsif page.ja_url %}<a class="language-switch" href="{{ page.ja_url | relative_url }}" lang="ja" hreflang="ja">日本語</a>{% endif %}
       </div>

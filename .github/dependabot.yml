@@ -4,3 +4,74 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /guides/credentials
+    schedule:
+      interval: monthly
+    # Let freshly published versions age a few days before proposing them.
+    cooldown:
+      default-days: 3
+    ignore:
+      # typescript-eslint declares peer typescript "<6.1.0".
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      credentials:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /guides/s3
+    schedule:
+      interval: monthly
+    # Let freshly published versions age a few days before proposing them.
+    cooldown:
+      default-days: 3
+    ignore:
+      # typescript-eslint declares peer typescript "<6.1.0".
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      s3:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /guides/connectivity
+    schedule:
+      interval: monthly
+    # Let freshly published versions age a few days before proposing them.
+    cooldown:
+      default-days: 3
+    ignore:
+      # typescript-eslint declares peer typescript "<6.1.0".
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      connectivity:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /guides/bill
+    schedule:
+      interval: monthly
+    # Let freshly published versions age a few days before proposing them.
+    cooldown:
+      default-days: 3
+    ignore:
+      # typescript-eslint declares peer typescript "<6.1.0".
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+    groups:
+      bill:
+        patterns: ["*"]

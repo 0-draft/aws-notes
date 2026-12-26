@@ -1,0 +1,21 @@
+# The interactive guides in guides/, each served at /<path>/.
+- path: credentials
+  ja_query: "?lang=ja"
+  color: "#ffb877"
+  en: { tab: Credentials, title: How does AWS decide who you are?, text: "Every STS endpoint and credential path, how a request is allowed, and what breaks." }
+  ja: { tab: 認証情報, title: AWSは相手をどう確かめる？, text: STSの全エンドポイントと認証情報の全経路、リクエストが許可されるまで、よくあるエラー。 }
+- path: connectivity
+  ja_query: "?lang=ja"
+  color: "#9bdcf6"
+  en: { tab: Connectivity, title: How do you get from the office into AWS?, text: "VPN, Direct Connect, SD-WAN and PrivateLink on one road map, with a page on Direct Connect itself." }
+  ja: { tab: 社内からの接続, title: 社内からAWSまでどうつなぐ？, text: VPN、Direct Connect、SD-WAN、PrivateLinkを1枚の道路地図に。Direct Connectだけの詳しいページもあります。 }
+- path: s3
+  ja_query: "?lang=ja"
+  color: "#8fe0c4"
+  en: { tab: S3, title: What can S3 do and what does it cost?, text: "Storage classes, consistency, security, a command cookbook, and how the competitors compare." }
+  ja: { tab: S3, title: S3で何ができて、いくらかかる？, text: ストレージクラス、整合性、セキュリティ、コマンド集、競合サービスとの比較。 }
+- path: bill
+  ja_path: ja/
+  color: "#cdea74"
+  en: { tab: Bill, title: Why is the bill this high?, text: "Every service charges by time, bytes or units. Look one up and see the trap that goes with it." }
+  ja: { tab: 請求, title: なぜこの請求額になる？, text: どのサービスの課金も、時間、バイト、回数のどれか。サービス名で引いて、落とし穴まで確認できます。 }

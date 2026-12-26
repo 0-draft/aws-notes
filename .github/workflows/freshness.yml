@@ -2,7 +2,7 @@ name: freshness
 
 # Every fact here is pinned to a date, and AWS keeps moving. Once a week, list what
 # AWS changed since the last review and keep the list in one open issue. The review
-# is done by hand; it ends by moving reviewedThrough in scripts/freshness.json.
+# is done by hand; it ends by moving reviewedThrough in the files under scripts/freshness/.
 on:
   schedule:
     - cron: "47 1 * * 1"

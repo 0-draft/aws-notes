@@ -1,0 +1,8 @@
+{
+  "reviewedThrough": "2026-12-23T17:55:00Z",
+  "announcements": "pricing|price (reduction|increase|change|cut)|free tier|billing|savings plan|support plan",
+  "checklist": [
+    "Service records in `src/data/services/`, against each record's `sources`; `claims.yml` lists the ones past 90 days",
+    "Both languages of every topic whose numbers or names changed"
+  ]
+}

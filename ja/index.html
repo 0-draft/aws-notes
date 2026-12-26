@@ -92,3 +92,17 @@ en_url: /
     <p class="empty-state" id="no-notes" role="status" hidden>その言葉を扱うノートはありません。NATやSQSなど、サービス名で試してください。</p>
   </div>
 </section>
+
+<section id="guides" class="wrap section" aria-labelledby="guides-title">
+  <h2 id="guides-title">動かして読むガイド</h2>
+  <p>ノートに収まらない4つのテーマ。図を1段ずつ進めたり、検索や計算をしたりできます。</p>
+  <div class="notebook">
+    {% for g in site.data.guides %}{% assign t = g.ja %}
+    <article class="note-row" style="--tab: {{ g.color }}">
+      <p class="note-tab">{{ t.tab }}</p>
+      <h3><a href="{{ '/' | append: g.path | append: '/' | append: g.ja_path | relative_url }}{{ g.ja_query }}">{{ t.title }}</a></h3>
+      <p class="guide-text">{{ t.text }}</p>
+    </article>
+    {% endfor %}
+  </div>
+</section>

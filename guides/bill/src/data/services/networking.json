@@ -1,0 +1,466 @@
+[
+  {
+    "slug": "application-load-balancer",
+    "name": "Application Load Balancer (ALB)",
+    "category": "networking",
+    "meters": ["time", "bytes"],
+    "oneLiner": "You pay an hourly rate, then LCUs, where one LCU is whichever of four dimensions ran hottest that hour.",
+    "trap": "Only the highest dimension counts: new connections, active connections, processed bytes or rule evaluations. A chatty low-byte API can bill entirely on connections and never touch the byte dimension.",
+    "billOn": ["LoadBalancerUsage", "LCUUsage", "ReservedLCUUsage"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/elasticloadbalancing/pricing/",
+      "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/load-balancer-billing-usage-reports.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "application-recovery-controller",
+    "name": "Amazon Application Recovery Controller (ARC)",
+    "category": "networking",
+    "meters": ["time"],
+    "oneLiner": "Routing control clusters and readiness checks bill hourly; Region switch plans bill monthly.",
+    "trap": "A routing control cluster bills every hour from creation to deletion whether or not you ever fail over. Readiness checks bill hourly too, and new customers cannot create them after 30 April 2026. Zonal shift is free.",
+    "billOn": ["Cluster-Hours", "ReadinessCheck-Hours", "AmazonARCRegionSwitchPlan"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/application-recovery-controller/pricing/",
+      "https://docs.aws.amazon.com/general/latest/gr/maintenance_services.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "client-vpn",
+    "name": "AWS Client VPN",
+    "category": "networking",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Two clocks: subnet associations and connected users.",
+    "trap": "The association fee bills round the clock with nobody connected, once for each associated subnet. Client VPN also consumes public IPv4 addresses, charged at the standard hourly rate on top.",
+    "billOn": ["ClientVPN-EndpointHours", "ClientVPN-ConnectionHours"],
+    "confidence": "high",
+    "sources": ["https://aws.amazon.com/vpn/pricing/", "https://aws.amazon.com/vpc/pricing/"],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "cloud-map",
+    "name": "AWS Cloud Map",
+    "category": "networking",
+    "meters": ["time", "units"],
+    "oneLiner": "Per registered resource per month, plus per million service discovery and DNS lookup API calls.",
+    "trap": "The registry is cheap; the lookups are not. Code that calls DiscoverInstances on every request instead of caching turns a handful of registered resources into millions of billed API calls a month.",
+    "billOn": ["Cloud-Map-Resources", "Cloud-Map-API-Calls", "Cloud-Map-DIR-API-Calls"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/cloud-map/pricing/",
+      "https://docs.aws.amazon.com/cloud-map/latest/dg/what-is-cloud-map.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "cloud-wan",
+    "name": "AWS Cloud WAN",
+    "category": "networking",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Per hour for each Core Network Edge and attachment, per GB processed, plus a Multipath Resilience fee per GB.",
+    "trap": "The Core Network Edge is the expensive part and you need one in every Region the network reaches. It bills by the hour on its own, before a single attachment or byte, so an empty core network is not a free one.",
+    "billOn": [
+      "CloudWAN-CoreNetworkEdge-Hours",
+      "CloudWAN-Attachment-Hours",
+      "CloudWAN-Peering-Hours",
+      "CloudWAN-Bytes"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/cloud-wan/pricing/",
+      "https://docs.aws.amazon.com/network-manager/latest/cloudwan/what-is-cloudwan.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "cloudfront",
+    "name": "Amazon CloudFront",
+    "category": "networking",
+    "meters": ["bytes", "units"],
+    "oneLiner": "Per GB out to viewers and per 10,000 requests, plus another per-GB charge for traffic heading back to origin.",
+    "trap": "Cacheable data from AWS origins to the edge is free, but edge-to-origin traffic such as POST and PUT bodies bills at origin transfer rates. Invalidations are free for the first 1,000 paths or tags each month.",
+    "billOn": [
+      "DataTransfer-Out-Bytes",
+      "DataTransfer-Out-OBytes",
+      "Requests-Tier1",
+      "Invalidations"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/cloudfront/pricing/pay-as-you-go/",
+      "https://aws.amazon.com/cloudfront/faqs/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "data-transfer",
+    "name": "AWS Data Transfer",
+    "category": "networking",
+    "meters": ["bytes"],
+    "oneLiner": "Per GB of traffic that leaves a Region, crosses Availability Zones, or goes out to the internet.",
+    "trap": "Traffic that never leaves AWS still bills: cross-AZ chatter is charged per GB in both directions, and cross-Region copies are charged on the way out. Inbound from the internet is free, which is why egress is the shock.",
+    "billOn": ["DataTransfer-Out-Bytes", "DataTransfer-Regional-Bytes", "USE1-USW2-AWS-Out-Bytes"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/ec2/pricing/on-demand/",
+      "https://docs.aws.amazon.com/cur/latest/userguide/cur-data-transfers-charges.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "direct-connect",
+    "name": "AWS Direct Connect",
+    "category": "networking",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Port hours bill while the port is provisioned, then per GB out, unless a flat-rate port folds transfer into the hour.",
+    "trap": "Data transfer in is free, which makes the link look cheap, but port hours run around the clock regardless of traffic. The colo cross-connect comes from your provider, not AWS, and SiteLink adds its own hourly fee.",
+    "billOn": ["PortUsage", "DataXfer-Out", "FlatRatePortUsage", "SiteLinkVifHour"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/directconnect/pricing/pay-as-you-go/",
+      "https://aws.amazon.com/directconnect/pricing/flat-rate/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSDirectConnect/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "elastic-ip",
+    "name": "Elastic IP Address",
+    "category": "networking",
+    "meters": ["time"],
+    "oneLiner": "Since 1 February 2024 an EIP costs the same hourly rate attached or idle.",
+    "trap": "Chasing unattached EIPs used to be the entire optimisation; attached ones now bill at the identical rate. Both land on the PublicIPv4 usage types, so use lineItem/Operation to tell them apart.",
+    "billOn": ["PublicIPv4:InUseAddress", "PublicIPv4:IdleAddress"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/blogs/aws/new-aws-public-ipv4-address-charge-public-ip-insights/",
+      "https://repost.aws/knowledge-center/vpc-identify-public-ipv4-charges"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "gateway-load-balancer",
+    "name": "Gateway Load Balancer (GWLB)",
+    "category": "networking",
+    "meters": ["time", "bytes"],
+    "oneLiner": "The GWLB itself bills hourly per AZ plus GLCUs, and the endpoints in front of it bill separately.",
+    "trap": "Gateway Load Balancer Endpoints are distinct PrivateLink-priced resources with their own hourly and per-GB fees. Budget the GWLB alone and you miss a large share of the total.",
+    "billOn": ["LoadBalancerUsage", "VpcEndpoint-GWLBE-Hours", "VpcEndpoint-GWLBE-Bytes"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/elasticloadbalancing/pricing/",
+      "https://aws.amazon.com/elasticloadbalancing/faqs/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "gateway-vpc-endpoint",
+    "name": "Gateway VPC Endpoint (S3, DynamoDB)",
+    "category": "networking",
+    "meters": [],
+    "oneLiner": "No hourly fee, no per-GB fee, S3 and DynamoDB only.",
+    "trap": "Interface endpoints for those same two services charge hourly and per GB, which trips people up. Gateway endpoints work from the VPC's route tables only: no on-premises, cross-Region peer or transit gateway access.",
+    "billOn": [],
+    "confidence": "high",
+    "sources": [
+      "https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html",
+      "https://docs.aws.amazon.com/vpc/latest/privatelink/vpc-endpoints-ddb.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "global-accelerator",
+    "name": "AWS Global Accelerator",
+    "category": "networking",
+    "meters": ["time", "bytes"],
+    "oneLiner": "A flat hourly fee per accelerator, plus a transfer premium layered on top of normal egress.",
+    "trap": "The premium is charged on the dominant direction only, so an upload-heavy app pays on inbound bytes it assumed were free. It sits on top of standard EC2 data transfer out, never in place of it.",
+    "billOn": [
+      "Global-Accelerator-fixed-fee",
+      "OUT-Bytes-Internet",
+      "IN-Bytes-Internet",
+      "OUT-Bytes-AWS"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/global-accelerator/pricing/",
+      "https://docs.aws.amazon.com/global-accelerator/latest/dg/introduction-pricing.html",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSGlobalAccelerator/current/aws-other/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "ground-station",
+    "name": "AWS Ground Station",
+    "category": "networking",
+    "meters": ["time"],
+    "oneLiner": "Antenna minutes, rounded up, for the contact you put on the schedule.",
+    "trap": "Calling CancelContact mid-pass does not stop the meter. AWS bills the full originally scheduled duration unless you book a duplicate contact on the same ground station covering the rest, and gaps between them still bill.",
+    "billOn": ["Contact-Narrowband-Minute", "Contact-Wideband-Minute"],
+    "confidence": "high",
+    "sources": [
+      "https://docs.aws.amazon.com/ground-station/latest/ug/contacts.billing.html",
+      "https://aws.amazon.com/ground-station/pricing/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "interconnect",
+    "name": "AWS Interconnect",
+    "category": "networking",
+    "meters": ["time"],
+    "oneLiner": "Per hour for each interconnect, priced by bandwidth and a distance tier. Data transfer is not metered.",
+    "trap": "An idle link bills what a saturated one does, from creation to deletion. The tier follows the longest path it serves, the other cloud bills its own side, and one local 500 Mbps link per provider per Region is free.",
+    "billOn": [
+      "GCP-MgdConUsage:10G-Tier2",
+      "OCI-MgdConUsage:1G-Tier1",
+      "NYC-MgdConUsage:100G-Tier3"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/interconnect/multicloud/pricing/",
+      "https://docs.aws.amazon.com/interconnect/latest/userguide/interconnect-pricing.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "internet-gateway",
+    "name": "Internet Gateway",
+    "category": "networking",
+    "meters": ["bytes"],
+    "oneLiner": "The gateway is free. Egress through it is not.",
+    "trap": "No line item says internet gateway; outbound lands on DataTransfer-Out-Bytes against the sender. Inbound really is free. An egress-only gateway is free, but IPv6 through it still bills.",
+    "billOn": ["DataTransfer-Out-Bytes"],
+    "confidence": "high",
+    "sources": [
+      "https://docs.aws.amazon.com/cur/latest/userguide/cur-data-transfers-charges.html",
+      "https://aws.amazon.com/vpc/pricing/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "local-zones",
+    "name": "AWS Local Zones",
+    "category": "networking",
+    "meters": [],
+    "oneLiner": "Turning a Local Zone on costs nothing.",
+    "trap": "Resources deployed into a Local Zone are priced on their own scale, not the parent Region's, and data transfer in and out is charged at Local Zone specific rates. Filter the pricing pages by zone before you estimate.",
+    "billOn": [],
+    "confidence": "high",
+    "sources": [
+      "https://docs.aws.amazon.com/local-zones/latest/ug/what-is-aws-local-zones.html",
+      "https://aws.amazon.com/about-aws/global-infrastructure/localzones/faqs/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "nat-gateway",
+    "name": "NAT Gateway",
+    "category": "networking",
+    "meters": ["time", "bytes"],
+    "oneLiner": "An hourly fee for existing, per AZ in regional mode, then a per-GB fee on everything that passes through.",
+    "trap": "Data processing is charged in both directions at the same rate. Inbound is not free here, and the fee stacks on top of ordinary data transfer out when the traffic is headed for the internet.",
+    "billOn": ["NatGateway-Hours", "NatGateway-Bytes"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/vpc/pricing/",
+      "https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "network-load-balancer",
+    "name": "Network Load Balancer (NLB)",
+    "category": "networking",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Long-lived TCP flows drive this one. Hourly fee plus NLCUs, with flows counted as a dimension.",
+    "trap": "One of three dimensions wins each hour: new flows, peak concurrent flows or processed bytes. Concurrent flows are sampled every minute, so idle-but-open connections bill even with almost no traffic.",
+    "billOn": ["LoadBalancerUsage", "LCUUsage", "ReservedLCUUsage"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/elasticloadbalancing/pricing/",
+      "https://docs.aws.amazon.com/elasticloadbalancing/latest/userguide/load-balancer-billing-usage-reports.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "privatelink-interface-endpoint",
+    "name": "AWS PrivateLink Interface VPC Endpoint",
+    "category": "networking",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Hourly per endpoint per AZ, plus per GB processed. The AZ count is the multiplier people forget.",
+    "trap": "The hourly charge runs for every AZ the endpoint is provisioned in, irrespective of the state of its association with the service. Data processing applies in both directions and tiers across a whole Region.",
+    "billOn": ["VpcEndpoint-Hours", "VpcEndpoint-Bytes"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/privatelink/pricing/",
+      "https://aws.amazon.com/blogs/storage/introducing-private-dns-support-for-amazon-s3-with-aws-privatelink/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "public-ipv4-address",
+    "name": "Public IPv4 Address",
+    "category": "networking",
+    "meters": ["time"],
+    "oneLiner": "Public IPv4 now costs by the hour, in use or idle.",
+    "trap": "The charge reaches EC2, RDS, ELB, EKS, EMR, ECS, Global Accelerator and Site-to-Site VPN endpoints. Addresses you bring under BYOIP are exempt and IPv6 is free, which is the whole point of the charge.",
+    "billOn": ["PublicIPv4:InUseAddress", "PublicIPv4:IdleAddress", "PublicIPv4:ContiguousBlock"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/vpc/pricing/",
+      "https://aws.amazon.com/blogs/aws/new-aws-public-ipv4-address-charge-public-ip-insights/",
+      "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-billing-usage-reports.html"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "route-53",
+    "name": "Amazon Route 53",
+    "category": "networking",
+    "meters": ["time", "units"],
+    "oneLiner": "DNS queries are genuinely a per-request charge here. Hosted zones bill monthly and Resolver ENIs bill hourly.",
+    "trap": "Alias records pointing at ELB, CloudFront, API Gateway and similar AWS targets answer for free, and private zone queries are free except AZ Affinity routing ones. Resolver endpoint ENIs bill hourly at any query volume.",
+    "billOn": ["HostedZone", "DNS-Queries", "Intra-AWS-DNS-Queries", "ResolverNetworkInterface"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/route53/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonRoute53/current/aws-other/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "rtb-fabric",
+    "name": "AWS RTB Fabric",
+    "category": "networking",
+    "meters": ["units", "bytes"],
+    "oneLiner": "Per billion bid transactions you send, plus a per-GB charge for payload beyond what a transaction includes.",
+    "trap": "No-bid responses carry their own per-billion meter, and for most demand-side platforms no-bids are the bulk of traffic. Sending to partners not on the fabric costs more than internal traffic; what you receive is free.",
+    "billOn": [
+      "RTBFabric-Tx-Billion-Internal",
+      "RTBFabric-Tx-Billion-External",
+      "RTBFabric-NoBid-Billion-External",
+      "RTBFabric-TransactionExtraData-External"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/rtb-fabric/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSRTBFabric/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "site-to-site-vpn",
+    "name": "AWS Site-to-Site VPN",
+    "category": "networking",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Billed per connection-hour while the tunnel is provisioned and available.",
+    "trap": "An idle tunnel bills the same as a busy one because the meter tracks state, not packets. No VPN-specific per-GB fee exists; bytes land on standard data transfer, and the tunnel IPs draw public IPv4 charges.",
+    "billOn": ["VPN-Usage-Hours:ipsec.1", "DataTransfer-Out-Bytes"],
+    "confidence": "high",
+    "sources": ["https://aws.amazon.com/vpn/pricing/", "https://aws.amazon.com/vpc/pricing/"],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "telco-network-builder",
+    "name": "AWS Telco Network Builder (TNB)",
+    "category": "networking",
+    "meters": ["time", "units"],
+    "oneLiner": "An hourly charge per managed network function item, plus API requests over a monthly allowance.",
+    "trap": "MNFI hours run from instantiation to termination whatever the traffic, and the EC2, ELB and S3 resources TNB deploys for each function bill separately on top. The first 45,000 API requests per Region each month are free.",
+    "billOn": ["TNB_MNFI", "TNB_API_Calls"],
+    "confidence": "high",
+    "sources": [
+      "https://docs.aws.amazon.com/tnb/latest/ug/what-is-tnb.html#pricing-tnb",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSTelcoNetworkBuilder/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "transit-gateway",
+    "name": "AWS Transit Gateway",
+    "category": "networking",
+    "meters": ["time", "bytes"],
+    "oneLiner": "Every attachment bills hourly and traffic sent into the gateway bills per GB; Multipath Resilience adds a per-GB fee.",
+    "trap": "The hourly attachment fee runs at zero traffic. Data processing is charged to whoever sends into the gateway, and traffic arriving from a peering attachment is not processed-charged a second time.",
+    "billOn": ["TransitGateway-Hours", "TransitGateway-Bytes"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/transit-gateway/pricing/",
+      "https://aws.amazon.com/blogs/architecture/overview-of-data-transfer-costs-for-common-architectures/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "vpc",
+    "name": "Amazon Virtual Private Cloud (VPC)",
+    "category": "networking",
+    "meters": ["time"],
+    "oneLiner": "Almost nothing bills for the VPC itself; nearly every charge belongs to something you attached.",
+    "trap": "The exception is Encryption Controls, billed per hour per non-empty VPC, and incurred on any VPC attached to an encryption-capable Transit Gateway whether or not you turned it on.",
+    "billOn": ["VPCEncryptionControls-hours"],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/vpc/pricing/",
+      "https://docs.aws.amazon.com/vpc/latest/userguide/vpc-billing-usage-reports.html",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "vpc-lattice",
+    "name": "Amazon VPC Lattice",
+    "category": "networking",
+    "meters": ["time", "bytes", "units"],
+    "oneLiner": "Each service bills hourly whether called or not, plus per GB through it and per request over a free hourly allowance.",
+    "trap": "The free request allowance is per service per hour, so quiet hours bank nothing for a spike. Inter-AZ traffic is folded into the per-GB fee, and VPC resources add their own hourly and per-GB charges.",
+    "billOn": [
+      "VPCLattice-Service-Hourly",
+      "VPCLattice-DataProcessing-Bytes",
+      "VPCLattice-RequestCount-Charged",
+      "VPCLattice-ConnectionCount-Charged",
+      "VpcLattice-Service-Network-Resource-Hours"
+    ],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/vpc/lattice/pricing/",
+      "https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonVPC/current/us-east-1/index.json"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "vpc-peering",
+    "name": "Amazon VPC Peering",
+    "category": "networking",
+    "meters": ["bytes"],
+    "oneLiner": "Creating the peering costs nothing. Bytes crossing an AZ or Region do, more with Multipath Resilience on.",
+    "trap": "Same-AZ peering is free even across accounts. Cross-AZ is metered on both sides, and since April 2025 lands on VpcPeering-In/Out-Bytes rather than DataTransfer-Regional-Bytes.",
+    "billOn": ["VpcPeering-In-Bytes", "VpcPeering-Out-Bytes", "DataTransfer-Regional-Bytes"],
+    "confidence": "high",
+    "sources": [
+      "https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html",
+      "https://aws.amazon.com/blogs/networking-and-content-delivery/demystifying-amazon-vpc-peering-charges/",
+      "https://aws.amazon.com/vpc/pricing/"
+    ],
+    "checked": "2026-11-25"
+  },
+  {
+    "slug": "wavelength",
+    "name": "AWS Wavelength",
+    "category": "networking",
+    "meters": [],
+    "oneLiner": "Nothing for Wavelength itself; you pay EC2 and EBS at Wavelength Zone rates.",
+    "trap": "Hunting for a Wavelength line item is wasted effort. Cost surfaces as EC2 and EBS usage priced differently from the parent Region, and Wavelength Zones offer only On-Demand instances plus Savings Plans.",
+    "billOn": [],
+    "confidence": "high",
+    "sources": [
+      "https://aws.amazon.com/wavelength/pricing/",
+      "https://aws.amazon.com/wavelength/faqs/"
+    ],
+    "checked": "2026-11-25"
+  }
+]

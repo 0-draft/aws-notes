@@ -12,6 +12,19 @@ AWSのネットワーク、コンピュート、データ、メッセージ、Id
 
 > **Transit GatewayはVPC間の経路を集約し、PrivateLinkはサービス単位の接続を提供する。 Interface Endpointは利用側VPCに作成し、NLBは提供側サービスへの接続を受ける。 Direct ConnectはオンプレミスのルータとAWSを物理回線で接続する。**
 
+### 動かして読むガイド
+
+4つのテーマは `guides/` から作る専用のサイトがあり、同じアドレスの下で公開している。
+
+| ガイド | わかること |
+|---|---|
+| [認証情報](https://0-draft.github.io/aws-notes/credentials/?lang=ja)（[ソース](guides/credentials/README.ja.md)） | AWSの認証情報が発行される経路と、リクエストが許可されるまで |
+| [社内からの接続](https://0-draft.github.io/aws-notes/connectivity/?lang=ja)（[ソース](guides/connectivity/README.ja.md)） | 社内ネットワークからAWSへ入る全経路と、[Direct Connect](https://0-draft.github.io/aws-notes/connectivity/direct-connect/?lang=ja)の詳細 |
+| [S3](https://0-draft.github.io/aws-notes/s3/?lang=ja)（[ソース](guides/s3/README.ja.md)） | S3の機能、料金、コマンド |
+| [請求](https://0-draft.github.io/aws-notes/bill/ja/)（[ソース](guides/bill/README.ja.md)） | 各サービスが何の量で課金するかと、その落とし穴 |
+
+2026年12月までは `aws-credentials`、`aws-connectivity`、`aws-s3`、`aws-bill-explained` という別々のリポジトリだった。履歴はそちらに残してある。
+
 ## 1. 図で見る全体像
 
 このREADMEは入口と全体像を示す。個別サービスの設定・制約・判断材料は各文書にまとめている。
@@ -186,7 +199,9 @@ AWSサービスへPrivateに届く
 
 ```text
 .
-├── .github/workflows/  GitHub Pagesのbuildとdeploy
+├── .github/workflows/  チェック、Pagesへのdeploy、週次の見直しレポート
+├── guides/             動かして読むガイド（1つずつnpm package）
+├── scripts/            サイトのチェックと見直しレポート
 ├── _layouts/           共通ヘッダー、言語切り替え、フッター
 ├── assets/             CSS、JavaScript、favicon
 ├── docs/               英語版Markdown
@@ -200,8 +215,8 @@ AWSサービスへPrivateに届く
 └── README.ja.md        日本語版リポジトリ案内
 ```
 
-GitHub Actionsが`main`の更新をビルドしてPagesへ公開する。Actionsは確認済みのcommitへ固定し、Dependabotが週次で更新を確認する。リポジトリと公開サイトはインターネットから閲覧できるため、認証情報、顧客情報、非公開のホスト名やIPアドレスは登録しない。
+`main`の更新は、ノートと4つのガイドのチェックが全部通ると`ci.yml`がPagesへ公開する。ガイドを編集するときは、そのディレクトリで`npm ci`、`npm run dev`、`npm run check`を使う。Actionsは確認済みのcommitへ固定し、Dependabotが週次で更新を確認する。リポジトリと公開サイトはインターネットから閲覧できるため、認証情報、顧客情報、非公開のホスト名やIPアドレスは登録しない。
 
 ## ライセンス
 
-ノートと構成図は[CC BY 4.0](LICENSE-docs.md)、コードは[MIT](LICENSE)。AWSのサービスアイコンはAWSのもので、[AWSの条件](docs/assets/aws-icons/README.md)に従う。
+ノートと構成図は[CC BY 4.0](LICENSE-docs.md)、コードは[MIT](LICENSE)。ガイドは各ディレクトリのライセンスに従う。AWSのサービスアイコンはAWSのもので、[AWSの条件](docs/assets/aws-icons/README.md)に従う。

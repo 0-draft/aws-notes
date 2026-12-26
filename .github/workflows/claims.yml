@@ -1,0 +1,111 @@
+name: claims
+
+# The bill guide's cited pages and the age of each record. freshness.yml lists what
+# AWS announced; this checks what the guide already says.
+#
+# The guide's claims decay without a commit: a cited page is retired, a price
+# page is rewritten, an entire Support plan lineup is replaced while every URL
+# describing it keeps returning 200. On a push-only pipeline none of that is
+# noticed until somebody happens to push, which could be weeks.
+on:
+  schedule:
+    # Mondays, 07:23 UTC. Cron on GitHub is best-effort under load, which is
+    # fine for a weekly freshness sweep.
+    - cron: '23 7 * * 1'
+  workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: 'Force a failure, to prove the issue-filing path still works'
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: claims
+  cancel-in-progress: false
+
+jobs:
+  claims:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: guides/bill
+    permissions:
+      contents: read
+      # To file the issue below. Nothing else here writes anything.
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: guides/bill/.nvmrc
+          cache: npm
+          cache-dependency-path: guides/bill/package-lock.json
+      - run: npm ci
+
+      - name: Check cited sources resolve
+        id: sources
+        run: node scripts/check-sources.mjs 2>&1 | tee sources.log
+
+      # --strict here and nowhere else: age is enforced on a clock rather than
+      # on whoever happens to push. A pull request that touches one component
+      # should not fail on the age of an unrelated record.
+      - name: Check how stale the claims are
+        id: freshness
+        if: always()
+        run: node scripts/check-freshness.mjs --strict 2>&1 | tee freshness.log
+
+      # The notification path only runs when something is wrong, so it is the
+      # one part of this workflow that normal operation never exercises. This
+      # input exists to exercise it deliberately.
+      - name: Simulate a decayed claim
+        if: inputs.simulate_failure
+        run: |
+          echo "simulated failure: exercising the issue-filing path" | tee -a freshness.log
+          exit 1
+
+      # A failing scheduled run notifies nobody by default. There is no pull
+      # request to turn red. An issue is the only thing anyone will see.
+      - name: Open an issue when a claim has decayed
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          existing=$(gh issue list --label claims --state open --limit 1 --json number --jq '.[0].number')
+          fence='```'
+          {
+            echo "The weekly sweep found a citation that no longer resolves, or a claim nobody has revisited."
+            echo
+            echo "${fence}text"
+            tail -n 25 sources.log 2>/dev/null || true
+            tail -n 25 freshness.log 2>/dev/null || true
+            echo "${fence}"
+            echo
+            echo "Run: ${RUN_URL}"
+          } > issue-body.md
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file issue-body.md
+          else
+            gh label create claims --color D93F0B --description "A cited page or record in the bill guide needs a look" 2>/dev/null || true
+            gh issue create --label claims --title "Claims sweep failed" --body-file issue-body.md
+          fi
+
+  # Transient timeouts are common here, so this reports and does not fail the run.
+  s3-links:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: >-
+            --no-progress --max-concurrency 8 --timeout 20 --retry-wait-time 5
+            --accept 200,201,202,203,204,206,301,302,303,307,308,403,429,999
+            'guides/s3/docs/**/*.md' 'guides/s3/data/*.json'
+          fail: true

@@ -1,0 +1,225 @@
+---
+import { getCollection, render, type CollectionEntry } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import MeterLamps from './MeterLamps.astro';
+import { LANGS, localePath, t, type Lang } from '../i18n/strings';
+import { loadCatalogue } from '../infrastructure/service-repository';
+
+interface Props {
+  entry: CollectionEntry<'topics'>;
+  lang: Lang;
+}
+
+const { entry, lang } = Astro.props;
+const { Content } = await render(entry);
+const s = t(lang);
+
+// Only offer a language whose translation of this topic actually exists.
+const slug = entry.id.slice(entry.id.indexOf('/') + 1);
+const all = await getCollection('topics');
+const available = LANGS.filter((l) => all.some((e) => e.id === `${l}/${slug}`));
+
+// A deep dive and a catalogue entry can describe the same service. When they
+// share a slug they are two views of one thing, so each should reach the other.
+const service = loadCatalogue().find(slug);
+
+const checked = entry.data.checked.toISOString().slice(0, 10);
+---
+
+<Base
+  title={`${entry.data.title}: ${s.siteTitle}`}
+  lang={lang}
+  description={entry.data.oneLiner}
+  available={available}
+>
+  <article class="tp">
+    <header class="tp-head">
+      <a class="tp-back" href={localePath(lang, '/topics/')}>
+        &larr; {s.nav.topics}
+      </a>
+      <h1 class="display tp-title">{entry.data.title}</h1>
+      <MeterLamps active={entry.data.meters} lang={lang} size="lg" />
+    </header>
+
+    {/* The promise of the site, enforced by the layout: model before detail. */}
+    <section class="tp-one">
+      <p class="eyebrow">{s.oneLiner}</p>
+      <p class="tp-one-text">{entry.data.oneLiner}</p>
+    </section>
+
+    <div class="tp-body">
+      <Content />
+    </div>
+
+    {service && (
+      <aside class="tp-see">
+        <a href={localePath(lang, `/services/${service.slug.value}/`)}>
+          {s.services.seeEntry.replace('{name}', service.name)}
+        </a>
+      </aside>
+    )}
+
+    {entry.data.sources.length > 0 && (
+      <section class="tp-src">
+        <h2>{s.sources}</h2>
+        <ul>
+          {entry.data.sources.map((url) => (
+            <li>
+              <a href={url} rel="noopener nofollow">
+                {url.replace(/^https:\/\//, '')}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+
+    <footer class="tp-foot">
+      <span class="tp-checked">
+        {s.checked}: <time datetime={checked}>{checked}</time>
+      </span>
+    </footer>
+  </article>
+</Base>
+
+<style>
+  .tp {
+    padding-inline: var(--gutter);
+    max-width: 72rem;
+    margin-inline: auto;
+    padding-top: clamp(2rem, 6vw, 3.5rem);
+  }
+
+  .tp-back {
+    font-family: var(--font-ui);
+    font-size: 0.78rem;
+    color: var(--text-faint);
+    text-decoration: none;
+  }
+
+  .tp-back:hover {
+    color: var(--m-bytes);
+  }
+
+  .tp-title {
+    font-size: clamp(2rem, 6vw, 3.6rem);
+    margin: 0.75rem 0 1.1rem;
+    max-width: 20ch;
+  }
+
+  /* The one-liner is set larger than the prose that justifies it, on purpose. */
+  .tp-one {
+    margin: 2.75rem 0 3.5rem;
+    padding: 1.5rem 0 1.5rem 1.5rem;
+    border-left: 3px solid var(--m-time);
+    max-width: 44rem;
+  }
+
+  .tp-one-text {
+    margin: 0.6rem 0 0;
+    font-size: clamp(1.35rem, 3.2vw, 1.95rem);
+    line-height: 1.4;
+    color: var(--text);
+  }
+
+  /* ---- Prose ---- */
+
+  .tp-body {
+    max-width: var(--measure);
+  }
+
+  /* The sources section sits outside .tp-body, so it has to opt in to the
+     heading treatment explicitly or it renders at browser-default h2, the one
+     shouting heading on an otherwise quiet page. */
+  .tp-body :global(h2),
+  .tp-src h2 {
+    font-family: var(--font-ui);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin: 3.5rem 0 1.1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tp-src {
+    max-width: var(--measure);
+  }
+
+  .tp-src ul {
+    margin: 0;
+    padding-left: 1.1rem;
+    list-style: disc;
+  }
+
+  .tp-src li {
+    margin-bottom: 0.35rem;
+    font-family: var(--font-mono, monospace);
+    font-size: 0.78rem;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .tp-src a {
+    color: var(--text-dim);
+  }
+
+  .tp-src a:hover {
+    color: var(--text);
+  }
+
+  .tp-body :global(p) {
+    margin: 0 0 1.15rem;
+    color: var(--text-dim);
+  }
+
+  .tp-body :global(strong) {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .tp-body :global(ul) {
+    margin: 0 0 1.15rem;
+    padding-left: 1.1rem;
+    color: var(--text-dim);
+  }
+
+  .tp-body :global(li) {
+    margin-bottom: 0.5rem;
+  }
+
+  .tp-body :global(li::marker) {
+    color: var(--unlit);
+  }
+
+  /* Diagrams are the exception to the measure. They get the full column. */
+  .tp-body :global(figure) {
+    width: min(64rem, calc(100vw - var(--gutter) * 2));
+  }
+
+  .tp-see {
+    margin-top: 3rem;
+    padding: 0.9rem 1.1rem;
+    background: var(--surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius);
+    max-width: var(--measure);
+    font-size: 0.9rem;
+  }
+
+  .tp-foot {
+    margin-top: 4rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--border);
+    max-width: var(--measure);
+  }
+
+  .tp-checked {
+    font-family: var(--font-ui);
+    font-size: 0.72rem;
+    letter-spacing: 0.06em;
+    color: var(--text-faint);
+  }
+</style>

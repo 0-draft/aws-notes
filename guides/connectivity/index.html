@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AWS Connectivity — every way from your network into AWS</title>
+    <meta
+      name="description"
+      content="Every network path between a corporate network and AWS, drawn as a road map: Site-to-Site VPN, Direct Connect, SD-WAN, Transit Gateway and Cloud WAN, PrivateLink, hybrid DNS, Client VPN, Verified Access and the internet. Bilingual (EN/JA)."
+    />
+    <meta name="theme-color" content="#006b4f" />
+    <script>
+      // Apply a saved theme before first paint so it never flashes.
+      try {
+        const t = localStorage.getItem("aws-connectivity:theme");
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      } catch {}
+    </script>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800;900&family=Overpass+Mono:wght@400;600&family=BIZ+UDPGothic:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <!-- page views, counted without cookies; the host is in the path because every site shares one GoatCounter account -->
+    <script>
+      window.goatcounter = { path: (p) => location.host + p };
+    </script>
+    <script
+      async
+      data-goatcounter="https://kanywst.goatcounter.com/count"
+      src="https://gc.zgo.at/count.v5.js"
+      integrity="sha384-atnOLvQb9t+jTSipvd75X2yginT4PjVbqDdlJAmxMm+wYElFmeR6EmLP5bYeoRVQ"
+      crossorigin="anonymous"
+    ></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

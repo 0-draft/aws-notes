@@ -1,0 +1,145 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Superseded PR runs are cancelled; every main run finishes so it can deploy.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check_site.py
+      - uses: raven-actions/actionlint@3d39aea434753780c3b3d4a1a31c854b4dbf49d7 # v2.2.0
+
+  guide:
+    name: guide (${{ matrix.guide }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        guide: [credentials, s3, connectivity, bill]
+    defaults:
+      run:
+        working-directory: guides/${{ matrix.guide }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: guides/${{ matrix.guide }}/.nvmrc
+          cache: npm
+          cache-dependency-path: guides/${{ matrix.guide }}/package-lock.json
+      - run: npm ci
+      # Types, lint, formatting, Markdown, unit tests and the production build.
+      - run: npm run check
+      - name: Validate data and docs parity
+        if: matrix.guide == 's3'
+        run: node scripts/validate-data.mjs
+      - name: Dependency audit
+        run: npm audit --omit=dev --audit-level=high
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dist-${{ matrix.guide }}
+          path: guides/${{ matrix.guide }}/dist
+          retention-days: 7
+
+  # Real browsers against the production build, at the path it is served from.
+  e2e:
+    name: e2e (${{ matrix.guide }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        guide: [credentials, connectivity, bill]
+    defaults:
+      run:
+        working-directory: guides/${{ matrix.guide }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: guides/${{ matrix.guide }}/.nvmrc
+          cache: npm
+          cache-dependency-path: guides/${{ matrix.guide }}/package-lock.json
+      - run: npm ci
+      - name: Install Chromium
+        if: matrix.guide != 'bill'
+        run: npx playwright install --with-deps chromium
+      - name: Install Chromium, Firefox and WebKit
+        if: matrix.guide == 'bill'
+        run: scripts/install-browsers.sh
+      - run: npm run build
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.guide }}
+          path: |
+            guides/${{ matrix.guide }}/playwright-report/
+            guides/${{ matrix.guide }}/test-results/
+          retention-days: 7
+
+  # The notes at the root, each guide in a directory of its own.
+  site:
+    needs: [notes, guide]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1.0.13
+        with:
+          source: .
+          destination: ./_site
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          path: dist
+      - name: Put the guides into the site
+        run: |
+          sudo chown -R "$USER" _site
+          for guide in credentials s3 connectivity bill; do
+            mv "dist/dist-$guide" "_site/$guide"
+          done
+      - run: python3 scripts/check_built_site.py _site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ./_site
+
+  # Ship only what passed every check above.
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [site, e2e]
+    runs-on: ubuntu-latest
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

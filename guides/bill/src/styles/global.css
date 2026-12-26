@@ -1,0 +1,201 @@
+@import '@fontsource-variable/open-sans';
+
+/*
+ * AWS Bill Explained.
+ *
+ * The palette and type are deliberately close to Cloudscape, the design system
+ * behind the AWS console, so the site feels like it belongs next to the thing
+ * it explains. Amazon Ember is proprietary, so we use Open Sans. Cloudscape's
+ * own fallback. Rather than inventing a look.
+ *
+ * The one idea layered on top of Cloudscape is the site's teaching device:
+ *   SATURATED = you are being charged.  GREY = it's free.
+ * Every diagram obeys it, so a reader can find the money before reading a word.
+ */
+
+:root {
+  /* Cloudscape surfaces */
+  --bg: #ffffff;
+  --surface: #f9f9fa;
+  --surface-sunken: #f2f3f3;
+  --border: #c6c6cd;
+  /* Separators that convey grouping need 3:1; #e9ebed was 1.20:1. */
+  --border-subtle: #8f959c;
+  --border-faint: #e9ebed;
+
+  /* AWS console header */
+  --squid-ink: #232f3e;
+
+  /* Text */
+  --text: #0f141a;
+  --text-dim: #424650;
+  --text-faint: #656871;
+  --on-dark: #ffffff;
+
+  /*
+   * The three meters, taken from AWS's own accent colours: the orange from the
+   * logo, Cloudscape's link blue, and its error red.
+   *
+   * Split into fill and ink deliberately. AWS orange is 2.14:1 on white. Less
+   * than half of WCAG AA, and Time is the meter on 130 of 185 services, so
+   * the site's most-used colour was also its least legible. The fill keeps the
+   * brand; the ink is what any text or meaningful stroke uses.
+   */
+  --m-time: #ff9900;
+  --m-bytes: #0972d3;
+  --m-units: #d13212;
+
+  /*
+   * Text-safe equivalents, measured on the tints below rather than on #ffffff.
+   * That distinction is the bug this pair of lines used to carry: the blue was
+   * recorded as 4.82 against white and left identical to its fill, but these
+   * inks are used on tinted panels, and on --m-time-tint it fell to 4.48:
+   * under AA, on the cross-link at the foot of every service page.
+   * On their own tint: 5.95, 5.75, 4.61.
+   */
+  --m-time-ink: #8a5200;
+  --m-bytes-ink: #0b63ad;
+  --m-units-ink: #d13212;
+
+  /* Tints for filled backgrounds behind each meter. */
+  --m-time-tint: #fef6e7;
+  --m-bytes-tint: #f0f8ff;
+  --m-units-tint: #fdf3f1;
+
+  /*
+   * Unlit. Anything free renders in this and never takes a hue.
+   * Was #9ba7b6 at 2.44:1, which put the entire "grey means free" half of the
+   * teaching device below the legibility floor. Now 4.83:1.
+   */
+  --unlit: #6b7280;
+  /* Hairlines that carry no state may stay faint. */
+  --unlit-hairline: #9ba7b6;
+
+  --font-body:
+    'Open Sans Variable', 'Open Sans', 'Helvetica Neue', Roboto, Arial, 'Hiragino Sans',
+    'Noto Sans JP', sans-serif;
+  --font-ui: var(--font-body);
+  --font-display: var(--font-body);
+  --font-mono: 'Amazon Ember Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --measure: 44rem;
+  --gutter: clamp(1.25rem, 4vw, 3rem);
+  --radius: 8px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- Type ---- */
+
+.display {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  margin: 0;
+}
+
+.eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+  margin: 0;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+a {
+  /* The ink, not the fill. --m-bytes is the diagram stroke colour, tuned to be
+     seen next to the other two meters rather than to be read as small text; it
+     clears AA on white by 0.32 and fails on any tinted panel. Every link on the
+     site was using it. */
+  color: var(--m-bytes-ink);
+  text-underline-offset: 0.15em;
+}
+
+/* Two-tone so the ring clears 3:1 on the dark hero as well as on white,
+   where a plain blue outline measured only 2.82:1. */
+:focus-visible {
+  outline: 2px solid var(--m-bytes);
+  outline-offset: 2px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.9);
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  background: var(--surface-sunken);
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  color: var(--text-dim);
+}
+
+/* ---- Meter semantics ---- */
+
+.meter-time {
+  --meter: var(--m-time);
+  --meter-ink: var(--m-time-ink);
+  --meter-tint: var(--m-time-tint);
+}
+
+.meter-bytes {
+  --meter: var(--m-bytes);
+  --meter-ink: var(--m-bytes-ink);
+  --meter-tint: var(--m-bytes-tint);
+}
+
+.meter-units {
+  --meter: var(--m-units);
+  --meter-ink: var(--m-units-ink);
+  --meter-tint: var(--m-units-tint);
+}
+
+/* ---- Motion ---- */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * Visually hidden, still announced. Astro scopes component styles, so this was
+ * redeclared in every component that needed it; the diagrams made that three
+ * more copies, so it lives here now.
+ */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

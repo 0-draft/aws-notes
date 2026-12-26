@@ -1,0 +1,111 @@
+---
+title: Where "out" begins
+short: Boundaries
+oneLiner: Egress is not about the internet. It is about which ring you crossed.
+meters: ['bytes']
+order: 20
+checked: 2026-11-25
+sources:
+  - 'https://aws.amazon.com/ec2/pricing/on-demand/'
+  - 'https://aws.amazon.com/vpc/pricing/'
+  - 'https://aws.amazon.com/privatelink/pricing/'
+  - 'https://aws.amazon.com/transit-gateway/pricing/'
+  - 'https://aws.amazon.com/elasticloadbalancing/pricing/'
+  - 'https://docs.aws.amazon.com/cur/latest/userguide/cur-data-transfers-charges.html'
+  - 'https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html'
+  - 'https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html'
+  - 'https://aws.amazon.com/blogs/networking-and-content-delivery/demystifying-amazon-vpc-peering-charges/'
+  - 'https://aws.amazon.com/blogs/architecture/overview-of-data-transfer-costs-for-common-architectures/'
+---
+
+import BoundaryMap from '../../../components/BoundaryMap.astro';
+import PathDiagram from '../../../components/PathDiagram.astro';
+
+## Why it works that way
+
+Almost everyone pictures one boundary: inside AWS, and the internet. That mental model is
+what produces the surprise line item, because there are four rings, not one, and three of
+them cost money to cross.
+
+The rings are nested, and crossing one costs something. Direction matters at the outer
+rings and stops mattering at the inner ones, which is the part that catches people:
+arriving from the internet is free, but crossing an Availability Zone is charged at the
+same rate each way. Anything you put in the middle of the path (a NAT Gateway, an
+interface endpoint) charges for handling the bytes regardless of which way they were
+going.
+
+<BoundaryMap
+  lang="en"
+  caption="Crossing outward is what costs. The rate depends on how many rings you go through, not how far the packet travels."
+  rings={[
+    { label: 'Internet', crossing: '$0.09/GB', note: 'first 100 GB/month free, all services' },
+    {
+      label: 'Other region',
+      crossing: 'varies',
+      note: 'rate depends on the source/destination pair',
+    },
+    {
+      label: 'Other AZ, same region',
+      crossing: '$0.01/GB',
+      note: 'each way, so a round trip pays twice',
+    },
+    { label: 'Same AZ, private IP', crossing: '$0.00', free: true, note: 'the only free ring' },
+  ]}
+/>
+
+The innermost ring is the one worth designing for. Traffic between resources in the same
+Availability Zone, addressed over private IPs, is free. Step one ring out and you are
+paying a cent per gigabyte: in both directions, which is the detail that turns a
+chatty multi-AZ service mesh into a real line item.
+
+## What it costs
+
+Inter-region is deliberately shown as "varies" above, because there is no single
+inter-region rate: AWS prices it per source/destination pair, so the only correct answer
+is to look up your two regions. The rate card matters less than the usage type anyway,
+because the usage type is what you can actually search for in Cost Explorer:
+
+- `<Region>-DataTransfer-Out-Bytes`. Leaving for the internet. `USE2-DataTransfer-Out-Bytes`
+  is Ohio to the internet. A usage type with no region prefix means us-east-1.
+- `<Region>-DataTransfer-Regional-Bytes`. Between AZs inside one region. Expect two of
+  these per transfer, one for the sender and one for the receiver.
+- `<Region>-VpcPeering-In-Bytes` and `-Out-Bytes`: cross-AZ traffic over a peering
+  connection, split out under their own names since April 2025. Before that it landed on
+  `DataTransfer-Regional-Bytes`, which matters if you are reconciling an older bill.
+
+`DataTransfer-In-Bytes` exists too, and it is rated at $0.00 per GB. Inbound from the
+internet is metered and then charged nothing, so you will find the line and it will be
+zero. Worth knowing before you go looking for a usage type that "should not be there".
+
+## Traps
+
+**"It never left the VPC" is not a defence.** The AZ boundary sits inside your VPC. A
+private subnet in `us-east-1a` talking to a private subnet in `us-east-1b` has crossed a
+toll gate, even though no packet touched a public IP or an internet gateway.
+
+**A box in the path charges on top of the crossing, and not all of them charge alike.**
+A NAT Gateway and an interface endpoint bill per gigabyte processed regardless of
+direction, so inbound through a NAT Gateway is _not_ free even though inbound from the
+internet is. Transit Gateway also bills per gigabyte, but only against whoever sent the
+traffic in, and not at all for traffic arriving from a peering attachment. Load balancers
+are different again: an ALB or NLB has no per-GB fee, only an hourly rate plus capacity
+units, and processed bytes is just one dimension of those: you are billed on whichever
+dimension ran highest, so a chatty low-byte API never touches the byte one.
+
+<PathDiagram
+  lang="en"
+  caption="Two resources one Availability Zone apart. Nothing here is public, and the transfer still bills twice."
+  nodes={[
+    { id: 'a', label: 'Service A', sub: 'us-east-1a' },
+    { id: 'b', label: 'Service B', sub: 'us-east-1b' },
+  ]}
+  hops={[
+    { from: 'a', to: 'b', label: 'Request across AZ', meter: 'bytes', cost: '$0.01/GB' },
+    { from: 'b', to: 'a', label: 'Response across AZ', meter: 'bytes', cost: '$0.01/GB' },
+  ]}
+/>
+
+**Free tiers hide the first symptom.** The 100 GB per month of free internet egress is
+aggregated across all AWS services and regions except China and GovCloud. It is generous enough that a small
+workload never sees a transfer charge, and abrupt enough that the first month you cross it,
+the bill looks like something broke.

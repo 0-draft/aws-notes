@@ -125,6 +125,7 @@ a:hover { text-decoration-thickness: 3px; }
 .note-row h3 { margin: 0; padding: 1.4rem 0; font-size: 1.2rem; }
 .note-row ul { margin: 0; padding: 1.3rem 0 1.2rem; list-style: none; }
 .note-row li { padding-bottom: 0.35rem; }
+.guide-text { margin: 0; padding: 1.4rem 0; }
 .empty-state { padding: 2rem 0; }
 
 /* Notes */
@@ -234,6 +235,7 @@ a:hover { text-decoration-thickness: 3px; }
   .note-row h3 { padding: 0 0 0.6rem; }
   .note-row ul { padding: 0; }
   .note-row li { padding-block: 0.25rem; }
+  .guide-text { padding: 0 0 0.6rem; }
   .tabs { gap: 2px; margin-top: 1.5rem; margin-inline: -0.5rem; }
   .tabs a { flex: 1 1 auto; min-width: 0; padding: 0.6rem 0.2rem 0.55rem; border-radius: 10px 10px 0 0; font-size: 0.83rem; }
   .page-content h2 { margin-top: 3.5rem; font-size: 1.45rem; }

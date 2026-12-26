@@ -1,0 +1,186 @@
+---
+import { t, type Lang } from '../i18n/strings';
+import { layoutRings } from '../lib/diagram-layout';
+
+/**
+ * Concentric billing boundaries.
+ *
+ * "Data transfer out" only makes sense once you know what counts as "out", and
+ * that is the thing people get wrong: they picture one boundary (the internet)
+ * when there are several nested ones. Drawing them inside each other makes the
+ * nesting the message: every ring you cross outward is a toll gate, and the
+ * innermost ring is free.
+ *
+ * Labels sit *inside* each ring rather than straddling its edge, so nothing has
+ * to knock a hole in the stroke to stay legible. Guessing a text width in SVG
+ * is unreliable, and a wrong guess leaves a visible gap in the line.
+ */
+interface Ring {
+  /** Name of the area enclosed by this ring. */
+  label: string;
+  /** What it costs to cross this ring outward. */
+  crossing: string;
+  /** Free crossings render unlit; charged ones take the egress colour. */
+  free?: boolean;
+  /** Small print beside the crossing price. */
+  note?: string;
+}
+
+interface Props {
+  /** Outermost first. */
+  rings: Ring[];
+  caption?: string;
+  lang?: Lang;
+}
+
+const { rings, caption, lang = 'en' } = Astro.props;
+const s = t(lang).diagram;
+
+// Geometry comes from src/lib/diagram-layout.ts so it is unit-tested.
+const { canvas, rings: boxes } = layoutRings(rings.length);
+const W = canvas.width;
+const H = canvas.height;
+
+const geom = rings.map((r, i) => ({
+  ...r,
+  x: boxes[i]!.x,
+  y: boxes[i]!.y,
+  w: boxes[i]!.width,
+  h: boxes[i]!.height,
+  colour: r.free ? 'var(--unlit)' : 'var(--m-bytes)',
+}));
+/**
+ * Which boundary costs money is the entire content of this diagram, and
+ * role="img" kept all of it inside the SVG where assistive tech cannot reach.
+ *
+ * The list is REVERSED. `rings` arrives outermost-first because that is the
+ * order the boxes have to be drawn in, but the argument runs the other way:
+ * the centre is free and each ring you cross outward is a toll. Announcing
+ * them in prop order told a screen reader the innermost boundary was the
+ * internet, inverting the thesis for exactly the readers who could not see the
+ * picture that contradicts it.
+ */
+const a11y = t(lang).a11y;
+const ringAlt = (r: (typeof rings)[number]) =>
+  (r.free ? a11y.ringFree : a11y.ringCrossing)
+    .replace('{label}', r.label)
+    .replace('{crossing}', r.crossing);
+---
+
+<figure class="bm">
+  <div class="bm-scroll" tabindex="0" role="region" aria-label={caption}>
+    <p class="sr">{a11y.boundaryAlt}</p>
+    <ol class="sr">
+      {[...rings].reverse().map((r) => (
+        <li>
+          {ringAlt(r)}
+          {r.note ? ` ${r.note}` : ''}
+        </li>
+      ))}
+    </ol>
+    <p class="sr">{s.rings}</p>
+    <svg viewBox={`0 0 ${W} ${H}`} class="bm-svg" aria-hidden="true">
+      {geom.map((r) => (
+        <g class:list={['bm-ring', r.free && 'is-free']}>
+          <rect
+            x={r.x}
+            y={r.y}
+            width={r.w}
+            height={r.h}
+            rx="10"
+            fill={r.free ? 'var(--surface-sunken)' : 'none'}
+            stroke={r.colour}
+            stroke-width={r.free ? 1.5 : 2}
+            stroke-dasharray={r.free ? '5 5' : undefined}
+          />
+
+          {/* Ring name, inside the top edge. */}
+          <text x={r.x + 16} y={r.y + 21} class="bm-name" fill={r.colour}>
+            {r.label}
+          </text>
+
+          {/* The toll, inside the bottom edge, you pay on the way out. */}
+          <text x={r.x + 16} y={r.y + r.h - 13} class="bm-toll">
+            <tspan class="bm-arrow" fill={r.colour}>
+              ↑
+            </tspan>
+            <tspan dx="7" fill={r.colour} class="bm-price">
+              {r.crossing}
+            </tspan>
+            {r.note && (
+              <tspan dx="9" class="bm-note">
+                {r.note}
+              </tspan>
+            )}
+          </text>
+        </g>
+      ))}
+
+      <text x={W / 2} y={H - 9} text-anchor="middle" class="bm-legend">
+        {s.rings}
+      </text>
+    </svg>
+  </div>
+  {caption && <figcaption class="bm-cap">{caption}</figcaption>}
+</figure>
+
+<style>
+  .bm {
+    margin: 2.5rem 0;
+  }
+
+  .bm-scroll {
+    overflow-x: auto;
+    margin-inline: calc(var(--gutter) * -0.5);
+    padding-inline: calc(var(--gutter) * 0.5);
+  }
+
+  .bm-svg {
+    display: block;
+    width: 100%;
+    max-width: 52rem;
+    height: auto;
+    min-width: 32rem;
+    margin-inline: auto;
+  }
+
+  .bm-name {
+    font-family: var(--font-ui);
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .bm-toll {
+    font-family: var(--font-ui);
+    font-size: 12px;
+  }
+
+  .bm-arrow {
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .bm-price {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bm-note {
+    fill: var(--text-faint);
+    font-size: 11px;
+  }
+
+  .bm-legend {
+    font-family: var(--font-ui);
+    font-size: 11px;
+    fill: var(--text-faint);
+  }
+
+  .bm-cap {
+    margin: 1rem auto 0;
+    max-width: 52rem;
+    font-size: 0.82rem;
+    color: var(--text-faint);
+    line-height: 1.6;
+  }
+</style>
