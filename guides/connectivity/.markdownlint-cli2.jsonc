@@ -4,6 +4,7 @@
   // other.
   "config": {
     "MD013": false,
+    "MD033": { "allowed_elements": ["picture", "source", "img"] },
     "MD024": false,
     "MD036": false,
     "MD041": false,
