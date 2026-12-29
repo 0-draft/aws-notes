@@ -5,7 +5,7 @@
 
 Part of [AWS Notes](../../README.md).
 
-AWS credentials, drawn. An interactive, bilingual (English / 日本語) explainer of how AWS credentials are issued and how they are used. Issuance: the AWS Security Token Service's global endpoint and every regional, FIPS, dual-stack and PrivateLink hostname, all 15 STS APIs, every path by which a workload or a person ends up holding temporary credentials, and the policies, limits and errors around them. Use: SigV4 and SigV4a signing computed live in the browser, presigned URLs and bearer API keys.
+An interactive guide, in English and Japanese, to how AWS credentials are issued and used. It covers the STS endpoints and hostnames, all 15 STS APIs, the ways a workload or a person gets temporary credentials, and the policies, limits and errors around them. A signing chapter computes SigV4 and SigV4a in the browser.
 
 This repository was called `assume-role` until 2026-11-08, when the former `caller-identity` project (request signing) was merged in.
 

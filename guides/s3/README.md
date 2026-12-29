@@ -4,7 +4,7 @@
 
 Part of [AWS Notes](../../README.md).
 
-Everything about Amazon S3, from the surface to the seabed: how it works, what it costs, how to secure it, every command you will need, and where it stands against the rest of the industry.
+A guide to Amazon S3: how it works, what it costs, how to secure it, the commands for it, and how the competitors compare.
 
 English | [日本語](./README.ja.md)
 
@@ -12,10 +12,10 @@ English | [日本語](./README.ja.md)
 
 ## What's inside
 
-S3 Atlas has two parts that share one source of truth:
+S3 Atlas has two parts:
 
-- **Research docs** in [`docs/`](./docs): 18 chapters, about 15,000 lines per language, written in Japanese and translated to English. Each chapter ends with its references, and anything that could not be verified is marked _unverified_.
-- **An interactive web app** in [`src/`](./src) that renders the docs and adds tools built on structured data in [`data/`](./data).
+- Research docs in [`docs/`](./docs): 18 chapters, about 15,000 lines per language, written in Japanese and translated to English. Each chapter ends with its references, and anything that could not be verified is marked _unverified_.
+- An interactive web app in [`src/`](./src) that renders the docs and adds tools built on structured data in [`data/`](./data).
 
 ### Chapters
 

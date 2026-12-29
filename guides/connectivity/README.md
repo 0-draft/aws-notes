@@ -5,7 +5,7 @@
 
 Part of [AWS Notes](../../README.md).
 
-Every way from a corporate network into AWS, drawn as a road map. A bilingual (English / 日本語) interactive explainer that puts the internet, Site-to-Site VPN, Direct Connect, SD-WAN, the AWS-side hubs (virtual private gateway, Direct Connect gateway, Transit Gateway, Cloud WAN), PrivateLink, hybrid DNS, user access and Outposts on one map, then lets you drive each road: predict what AWS will do, then step through why.
+An interactive guide, in English and Japanese, to connecting a corporate network to AWS. One map shows the internet, Site-to-Site VPN, Direct Connect, SD-WAN, the AWS-side hubs (virtual private gateway, Direct Connect gateway, Transit Gateway, Cloud WAN), PrivateLink, hybrid DNS, user access and Outposts. You can step through each route.
 
 **Site:** <https://0-draft.github.io/aws-notes/connectivity/> ([日本語](https://0-draft.github.io/aws-notes/connectivity/?lang=ja))
 
@@ -39,7 +39,7 @@ The research behind every number lives in [`docs/`](docs/README.md), with source
 
 ## Direct Connect deep dive
 
-The map is every road; the second page, **[Direct Connect, up close](https://0-draft.github.io/aws-notes/connectivity/direct-connect/)** ([日本語](https://0-draft.github.io/aws-notes/connectivity/direct-connect/?lang=ja)), drives one of them part by part. The Direct Connect exit on the map summarizes and links there instead of repeating it. It was the separate [0-draft/cross-connect](https://github.com/0-draft/cross-connect) site until 2026-11-08; its research notes are in [`docs/direct-connect/`](docs/direct-connect/README.md), and its Direct Connect price list is now the only one on the site (`src/data/dxPricing.ts`, documented in [`docs/direct-connect/10-pricing.md`](docs/direct-connect/10-pricing.md)).
+A second page, [Direct Connect, up close](https://0-draft.github.io/aws-notes/connectivity/direct-connect/) ([日本語](https://0-draft.github.io/aws-notes/connectivity/direct-connect/?lang=ja)), covers Direct Connect in detail. It was the separate [0-draft/cross-connect](https://github.com/0-draft/cross-connect) site until 2026-11-08; its research notes are in [`docs/direct-connect/`](docs/direct-connect/README.md), and its Direct Connect price list is now the only one on the site (`src/data/dxPricing.ts`, documented in [`docs/direct-connect/10-pricing.md`](docs/direct-connect/10-pricing.md)).
 
 | Section | Interactive part |
 | --- | --- |

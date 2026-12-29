@@ -7,6 +7,8 @@ permalink: pretty
 exclude:
   - README.md
   - README.ja.md
+  - docs/lookup.md
+  - docs/ja/lookup.md
   - LICENSE
   - LICENSE-docs.md
   - .github
