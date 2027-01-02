@@ -1,3 +1,5 @@
+<img src="assets/favicon.png" alt="親指を立てて笑う雲のキャラクター" width="150" align="right">
+
 # AWS Notes
 
 [English](README.md)

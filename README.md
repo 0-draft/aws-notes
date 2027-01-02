@@ -1,3 +1,5 @@
+<img src="assets/favicon.png" alt="A smiling cloud giving a thumbs up" width="150" align="right">
+
 # AWS Notes
 
 [日本語](README.ja.md)
